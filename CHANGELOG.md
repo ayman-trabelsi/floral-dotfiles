@@ -17,6 +17,9 @@ entries itself.
 - Uninstall no longer overwrites settings you changed after installing. It plans every
   restore first; where a newer file is in the way it stays, and the preview names the
   saved original next to it.
+- `floral update`'s recovery point now keeps your own themes whole: each theme's
+  `theme.json`, palette, terminal colors and wallpaper go into `config.tar`, so a theme
+  extracted from it loads with its own settings again. Older recovery points still work.
 
 ## 1.1.2 - 2026-12-14
 - README: shorter footer.
