@@ -108,7 +108,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/ayman-trabelsi/floral-dotfil
 ```
 
 <details>
-<summary><b>Or clone it yourself</b> (also works while the repository is private)</summary>
+<summary><b>Or clone it yourself</b> </summary>
 
 ```bash
 sudo pacman -S --needed git
