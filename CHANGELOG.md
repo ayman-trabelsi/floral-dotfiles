@@ -8,6 +8,9 @@ Run `floral --version` to see what you have and `floral changelog --since 1.0.0`
 to see what changed after a given version. `floral update --apply` prints the new
 entries itself.
 
+## Unreleased
+- README: shorter footer.
+
 ## 1.1.1 - 2026-12-14
 - Docs: the guide's links to the per-folder READMEs work again, the README lists all 16
   Settings pages, and the emoji list and local AI template ship with their license notices.
