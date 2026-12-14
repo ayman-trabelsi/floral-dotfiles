@@ -173,6 +173,35 @@ elif name == 'systemctl':
         env = (self.root/'uwsm/env-hyprland').read_text()
         self.assertEqual(env.count('export PATH="$HOME/.local/bin:$PATH"'), 1)
 
+    def test_reinstall_then_uninstall_puts_back_what_was_there_before_the_first_install(self):
+        mine = self.home / 'my-dotfiles/profile'
+        mine.parent.mkdir(parents=True)
+        mine.write_text('my profile\n')
+        (self.home / '.bash_profile').symlink_to(mine)
+        launcher = next((self.repo / 'dotfiles/.config/desktop-overrides').glob('*.desktop'), None)
+        if launcher:
+            own = self.home / '.local/share/applications' / launcher.name
+            own.parent.mkdir(parents=True)
+            own.write_text('[Desktop Entry]\nName=Mine\n')
+        for _ in range(2):
+            result = self.install()
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue((self.home / '.bashrc').is_symlink())
+        import sys
+        sys.path.insert(0, str(ROOT / 'dotfiles/.config/desktop'))
+        import uninstall
+        steps = uninstall.plan(self.root, self.home, self.home / '.local/state')
+        uninstall.apply(steps, self.home, run=lambda a: subprocess.CompletedProcess(a, 0, '', ''))
+        self.assertEqual((self.home / '.bashrc').read_text(), 'original shell\n')
+        self.assertTrue((self.home / '.bash_profile').is_symlink())
+        self.assertEqual((self.home / '.bash_profile').read_text(), 'my profile\n')
+        if launcher:
+            self.assertEqual(own.read_text(), '[Desktop Entry]\nName=Mine\n')
+        self.assertFalse(os.path.lexists(self.home / '.local/bin/floral'))
+        self.assertFalse(os.path.lexists(self.home / '.local/bin/theme-switch'))
+        self.assertFalse([p for p in self.home.rglob('*') if p.is_symlink() and not p.exists()
+                          and 'floral-removed-' not in str(p) and '.local/state' not in str(p)])
+
     def test_existing_personal_configs_survive_default_seeding_byte_for_byte(self):
         result=self.install()
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)

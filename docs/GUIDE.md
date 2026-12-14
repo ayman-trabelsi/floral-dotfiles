@@ -827,7 +827,10 @@ TTY with Hyprland logged out, `floral uninstall --apply` (it asks you to type
 "remove floral") disables Floral's user units, moves every Floral file and `.git`
 out of `~/.config` to `~/floral-removed-<time>/` (nothing is deleted), restores the
 folders bootstrap replaced and your original `.bashrc`/`.bash_profile`, and removes
-Floral's command links. Audio units stay enabled. It does not uninstall packages
+Floral's command links. The originals come from the first install, even after you
+reinstalled (`~/.local/state/dark-floral/originals/` keeps them). A file you changed
+after installing is never overwritten: the plan lists it as a conflict, your version
+stays, and the saved original stays where the plan says. Audio units stay enabled. It does not uninstall packages
 or change networking or the display manager. `desktop/uninstall.py` documents
 each step if you prefer to do it by hand.
 

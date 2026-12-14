@@ -8,6 +8,16 @@ Run `floral --version` to see what you have and `floral changelog --since 1.0.0`
 to see what changed after a given version. `floral update --apply` prints the new
 entries itself.
 
+## Unreleased
+- Uninstall puts back what was there before the first install, even after a reinstall:
+  the installer now keeps each home file's original (or notes that there was none) once,
+  in `~/.local/state/dark-floral/originals/`. Older installs are recovered from their
+  first backup, and a saved link that would point into the removed Floral is reported
+  instead of restored.
+- Uninstall no longer overwrites settings you changed after installing. It plans every
+  restore first; where a newer file is in the way it stays, and the preview names the
+  saved original next to it.
+
 ## 1.1.2 - 2026-12-14
 - README: shorter footer.
 

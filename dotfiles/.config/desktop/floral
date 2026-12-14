@@ -379,6 +379,8 @@ def main():
             print('Cancelled; nothing changed.')
             return 1
         folder = uninstall.apply(steps, Path.home())
+        if (folder / 'conflicts.txt').is_file():
+            print((folder / 'conflicts.txt').read_text().rstrip())
         print(f'Done. Floral moved to {folder}. Pick your previous desktop session at login.')
         return 0
     if args.command == 'text-size':
