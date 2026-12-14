@@ -8,7 +8,7 @@ Run `floral --version` to see what you have and `floral changelog --since 1.0.0`
 to see what changed after a given version. `floral update --apply` prints the new
 entries itself.
 
-## Unreleased
+## 1.1.2 - 2026-12-14
 - README: shorter footer.
 
 ## 1.1.1 - 2026-12-14
