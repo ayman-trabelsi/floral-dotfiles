@@ -20,6 +20,10 @@ entries itself.
 - `floral update`'s recovery point now keeps your own themes whole: each theme's
   `theme.json`, palette, terminal colors and wallpaper go into `config.tar`, so a theme
   extracted from it loads with its own settings again. Older recovery points still work.
+- The installer no longer changes the firewall unless you add `--firewall`, which runs
+  `floral firewall on`. Turning it on now keeps SSH reachable on the port sshd really
+  uses (also with socket activation, or `--ssh-port PORT`), not only port 22, and changes
+  nothing when that port can't be confirmed.
 
 ## 1.1.2 - 2026-12-14
 - README: shorter footer.

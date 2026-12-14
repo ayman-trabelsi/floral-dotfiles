@@ -176,6 +176,7 @@ Options:
 | `--keyboard us` | Set an XKB layout explicitly; omit it to use the PC's layout from the Arch install on a fresh install (or `us`), and keep an existing layout on reruns |
 | `--aur` | Install optional AUR features using an already installed yay; missing yay stops setup before package changes |
 | `--no-sddm` | Skip the login screen: Hyprland starts after a text login on tty1 |
+| `--firewall` | Also turn on ufw (`floral firewall on`); without it the firewall is not changed |
 | `--help` | Show usage without changing the system |
 
 To include all optional desktop features, use this
@@ -698,9 +699,14 @@ low-battery guard hibernates at 5% instead of suspending.
 
 ### Firewall
 
-Floral turns on ufw at install: incoming connections are refused and outgoing ones allowed,
-so a service you start by accident (a dev server, file sharing) is not reachable from café
-or hotel Wi-Fi. When sshd runs, SSH stays reachable (rate-limited). `floral firewall status`
+`floral firewall on` (or `install.sh --firewall`) turns on ufw: incoming connections are
+refused and outgoing ones allowed, so a service you start by accident (a dev server, file
+sharing) is not reachable from café or hotel Wi-Fi. The installer leaves the firewall as it
+is unless you add `--firewall`. When SSH runs or is enabled, it stays reachable
+(rate-limited) on the port it really uses: Floral reads it from `sshd -T` or from an ssh
+socket unit (socket activation) and checks with `ss` that something listens there. If the
+port can't be confirmed, nothing changes; name it with `floral firewall on --ssh-port 2222`.
+`floral firewall status`
 shows the state, `floral firewall on|off` changes it, and `floral doctor` warns while no
 firewall is on. To let something in: `sudo ufw allow 1714:1764/udp` (KDE Connect) or
 `sudo ufw allow 53317` (LocalSend). If firewalld or nftables already runs, Floral leaves it alone.

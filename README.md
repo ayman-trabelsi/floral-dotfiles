@@ -134,6 +134,7 @@ Reboot, log in, and you're in. 🎉 Already using another login screen (GDM, Lig
 | `--profile laptop` | Choose `laptop` or `desktop` instead of detecting it from the battery |
 | `--aur` | Add extras from the AUR (needs `yay`) |
 | `--no-sddm` | No login screen: log in on the text console and Hyprland starts by itself |
+| `--firewall` | Also turn on the ufw firewall; SSH stays reachable on the port sshd uses |
 
 Add them after the install command, for example `… bootstrap.sh) --keyboard fr --aur`.
 `bootstrap.sh` also takes `--branch NAME`, `--url URL` (a fork) and `--no-install` (only

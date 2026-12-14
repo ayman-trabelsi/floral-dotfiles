@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What install.sh would do on this machine, without changing anything (install.sh --dry-run).
 
-Usage: install_plan.py [--aur] [--login sddm|console|keep] [--display-manager UNIT]
+Usage: install_plan.py [--aur] [--firewall] [--login sddm|console|keep] [--display-manager UNIT]
                        [--keyboard LAYOUT] [--packages P...]
                        [--aur-packages P...] [--units U...]
 install.sh passes its own package and unit lists, so the plan and the install never differ.
@@ -121,9 +121,14 @@ def plan(root, home, args, run=_run):
                   else 'NetworkManager: enabled and started.')
     system += ['Bluetooth: enabled and started.', 'paccache.timer: enabled (weekly pacman cache cleanup).']
     firewalls = active(('firewalld.service', 'nftables.service', 'iptables.service'), run)
-    system.append(f'Firewall: left alone, because {firewalls[0]} is active.' if firewalls else
-                  'Firewall (ufw): refuse incoming, allow outgoing' +
-                  (', SSH stays reachable' if active(('sshd.service',), run) else '') + '. Undo: floral firewall off.')
+    if not args.firewall:
+        system.append('Firewall: left as it is (add --firewall to turn on ufw).')
+    elif firewalls:
+        system.append(f'Firewall: left alone, because {firewalls[0]} is active.')
+    else:
+        system.append('Firewall (ufw, --firewall): refuse incoming, allow outgoing; SSH stays reachable on '
+                      'the port sshd uses, and nothing changes if that port cannot be confirmed. '
+                      'Undo: floral firewall off.')
     system.append(login_line(args.login, args.display_manager))
     sections.append(('System services (sudo)', system))
     sections.append(('Backups', ['Every file Floral manages is copied first to '
@@ -157,6 +162,7 @@ def main(argv=None):
     parser.add_argument('--login', choices=('sddm', 'console', 'keep'), default='sddm')
     parser.add_argument('--display-manager', default='')
     parser.add_argument('--keyboard')
+    parser.add_argument('--firewall', action='store_true')
     parser.add_argument('--packages', nargs='*', default=[])
     parser.add_argument('--aur-packages', nargs='*', default=[])
     parser.add_argument('--units', nargs='*', default=[])

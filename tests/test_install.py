@@ -50,15 +50,24 @@ with open(os.environ['INSTALL_TEST_LOG'], 'a') as stream:
     stream.write(json.dumps([name, *args]) + '\\n')
 if name == 'id': print(os.environ.get('INSTALL_TEST_UID', '1000'))
 elif name == 'sudo':
+    if args[:1] == ['-n']: args = args[1:]
+    if args[:1] == ['sshd']:
+        if os.environ.get('INSTALL_TEST_SSHD_PORT'): print('port ' + os.environ['INSTALL_TEST_SSHD_PORT'])
+        sys.exit(0)
     if args[0] == 'pacman' and os.environ.get('INSTALL_TEST_FAIL_PACKAGES'): sys.exit(9)
     if args[0] == 'test': sys.exit(0 if os.environ.get('INSTALL_TEST_SDDM_STATE') else 1)
     if args[0] == 'tee': open(os.environ['INSTALL_TEST_LOG'] + '.tee', 'w').write(sys.stdin.read())
 elif name == 'pacman': sys.exit(0 if os.environ.get('INSTALL_TEST_LUMINOUS') else 1)
+elif name == 'ss':
+    if os.environ.get('INSTALL_TEST_SSHD_PORT'): print('LISTEN 0 128 0.0.0.0:' + os.environ['INSTALL_TEST_SSHD_PORT'] + ' 0.0.0.0:*')
 elif name == 'systemctl':
+    if args[-1] == 'sshd.service' and ('is-active' in args or 'is-enabled' in args):
+        ssh = 'INSTALL_TEST_SSHD_PORT' in os.environ
+        print('active' if ssh and 'is-active' in args else 'enabled' if ssh else 'inactive'); sys.exit(0 if ssh else 3)
     if 'is-active' in args or 'is-enabled' in args: sys.exit(0 if os.environ.get('INSTALL_TEST_NETWORK_MANAGER') else 1)
     if 'show' in args: print(os.environ.get('INSTALL_TEST_DM', 'display-manager.service'))
 '''
-        for name in ('sudo', 'systemctl', 'pacman', 'id', 'xdg-user-dirs-update',
+        for name in ('sudo', 'systemctl', 'pacman', 'id', 'xdg-user-dirs-update', 'ss',
                      'update-desktop-database', 'firefox', 'yay'):
             path = self.bin / name
             path.write_text(dispatcher)
@@ -91,6 +100,8 @@ elif name == 'systemctl':
                         'udiskie.service', 'gnome-keyring-daemon.socket', 'gcr-ssh-agent.socket'):
             self.assertTrue(any(service in c for c in enables), service)
         self.assertIn(['sudo', 'systemctl', 'enable', 'paccache.timer'], commands)
+        # The firewall is opt-in: a default install never touches its policy.
+        self.assertFalse(any(c[:2] == ['sudo', 'ufw'] or 'ufw.service' in c for c in commands))
         for package in ('gnome-keyring', 'udisks2', 'gvfs', 'tumbler', 'pacman-contrib'):
             self.assertIn(package, packages)
         self.assertFalse(any('--now' in c for c in enables))
@@ -201,6 +212,26 @@ elif name == 'systemctl':
         self.assertFalse(os.path.lexists(self.home / '.local/bin/theme-switch'))
         self.assertFalse([p for p in self.home.rglob('*') if p.is_symlink() and not p.exists()
                           and 'floral-removed-' not in str(p) and '.local/state' not in str(p)])
+
+    def test_firewall_option_goes_through_floral_firewall_and_keeps_a_custom_ssh_port(self):
+        (self.bin / 'ufw').write_text('#!/bin/sh\n')
+        (self.bin / 'ufw').chmod(0o755)
+        self.env['INSTALL_TEST_SSHD_PORT'] = '2222'
+        result = self.install('--firewall')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        commands = [' '.join(c) for c in self.commands()]
+        self.assertIn('sudo ufw limit 2222/tcp', commands)
+        self.assertNotIn('sudo ufw limit ssh', commands)
+        self.assertIn('sudo ufw --force enable', commands)
+
+    def test_firewall_option_changes_nothing_when_the_ssh_port_is_unknown(self):
+        (self.bin / 'ufw').write_text('#!/bin/sh\n')
+        (self.bin / 'ufw').chmod(0o755)
+        self.env['INSTALL_TEST_SSHD_PORT'] = ''
+        result = self.install('--firewall')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('Firewall not changed', result.stderr)
+        self.assertFalse(any(c[:2] == ['sudo', 'ufw'] for c in self.commands()))
 
     def test_existing_personal_configs_survive_default_seeding_byte_for_byte(self):
         result=self.install()

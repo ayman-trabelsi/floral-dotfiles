@@ -22,7 +22,7 @@ def fake(installed=(), enabled=(), running=()):
 
 
 def args(**extra):
-    values = dict(aur=False, login='sddm', display_manager='', keyboard=None, packages=['git', 'kitty'],
+    values = dict(aur=False, firewall=False, login='sddm', display_manager='', keyboard=None, packages=['git', 'kitty'],
                   aur_packages=['waypaper'], units=['waybar.service', 'swaync.service'])
     values.update(extra)
     return Namespace(**values)
@@ -70,13 +70,17 @@ class InstallPlanTests(unittest.TestCase):
         self.assertTrue(replaced[0].startswith('~/.bashrc'))
 
     def test_system_services_respect_other_network_and_firewall(self):
-        plan = self.sections(fake(running={'dhcpcd.service', 'nftables.service'}))
+        plan = self.sections(fake(running={'dhcpcd.service', 'nftables.service'}), firewall=True)
         system = plan['System services (sudo)']
         self.assertIn('NetworkManager: not enabled, because dhcpcd.service is active.', system)
         self.assertIn('Firewall: left alone, because nftables.service is active.', system)
         self.assertTrue(any(line.startswith('Login: SDDM enabled') for line in system))
-        ssh = self.sections(fake(running={'sshd.service'}))['System services (sudo)']
+        ssh = self.sections(fake(running={'sshd.service'}), firewall=True)['System services (sudo)']
         self.assertTrue(any('SSH stays reachable' in line for line in ssh))
+
+    def test_the_firewall_is_left_alone_unless_asked(self):
+        system = self.sections(fake())['System services (sudo)']
+        self.assertIn('Firewall: left as it is (add --firewall to turn on ufw).', system)
 
     def test_login_follows_the_choice_and_an_existing_display_manager(self):
         console = self.sections(fake(), login='console')['System services (sudo)']
