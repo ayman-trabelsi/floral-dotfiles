@@ -434,6 +434,13 @@ def region_from_install(root):
     region.apply(root)
 
 
+def compress_in_files(root):
+    """Compress in the Files (Thunar) right-click menu (33): added once, so removing it
+    in Thunar's custom actions keeps it removed."""
+    import thunar_actions
+    thunar_actions.add(root)
+
+
 MIGRATIONS = ((1, seed_defaults), (2, rename_menu_script), (3, split_local_shell),
               (4, desktop_refresh_2026_12), (5, battery_saver), (6, switch_polkit),
               (7, keyring_and_drives), (8, playerctld_through_systemd),
@@ -444,7 +451,8 @@ MIGRATIONS = ((1, seed_defaults), (2, rename_menu_script), (3, split_local_shell
               (23, waybar_refresh), (24, waybar_refresh), (25, waybar_refresh),
               (26, waybar_refresh), (27, waybar_refresh), (28, welcome_already_seen),
               (29, region_from_install), (30, waybar_refresh),
-              (31, waybar_refresh), (32, desktop_widgets))
+              (31, waybar_refresh), (32, desktop_widgets),
+              (33, compress_in_files))
 
 
 def apply_migrations(root):

@@ -716,6 +716,10 @@ firewall is on. To let something in: `sudo ufw allow 1714:1764/udp` (KDE Connect
 - **Drives.** `udiskie.service` mounts USB drives and SD cards and shows a tray icon
   while one is mounted, for safe removal. gvfs gives Thunar its Trash, phones and network
   shares; tumbler makes thumbnails.
+- **Compress.** Right-click files or a folder in Thunar and pick Compress to get a `.zip`
+  next to them (`Name.zip`, or `Archive.zip` for several; an existing archive is never
+  replaced). Floral adds it to Thunar's custom actions once, so you can rename or remove it
+  in Edit › Configure custom actions. If it doesn't show yet, close Thunar with `thunar -q`.
 - **Upkeep.** `paccache.timer` keeps the last three versions of each package and runs
   weekly. Firmware: `fwupdmgr refresh && fwupdmgr update`. Faster mirrors:
   `sudo reflector --latest 20 --sort rate --save /etc/pacman.d/mirrorlist`.
