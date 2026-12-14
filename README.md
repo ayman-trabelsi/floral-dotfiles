@@ -318,5 +318,5 @@ Floral is free software under the [GNU General Public License v3.0](LICENSE). Yo
 | 🤝 [Contributing](CONTRIBUTING.md) | Report a bug, suggest a feature or send a change |
 
 <div align="center">
-<sub>Made with 🌸 and built with help from Claude · <a href="LICENSE">GPL-3.0 License</a></sub>
+<sub>Made with 🌸 · <a href="LICENSE">GPL-3.0 License</a></sub>
 </div>
