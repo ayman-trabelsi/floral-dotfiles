@@ -1,0 +1,333 @@
+#!/usr/bin/env python3
+"""
+theme-transition: the visible side of theme-switch.
+
+theme-switch starts this helper before it changes anything. The helper:
+  1. covers each monitor with a snapshot of the old desktop (the "veil"), so
+     restarts and recoloring happen out of sight,
+  2. shows a small card with the new theme's name and palette,
+  3. when theme-switch writes "done" (or exits), cross-fades the veil away to
+     reveal the new theme, marks the card as applied and fades it out.
+
+Not meant to be run by hand. Protocol: prints "ready" once the veil is on
+screen; reads "done" on stdin. Without snapshots it only shows the card.
+"""
+
+import argparse
+import json
+import os
+import shutil
+import sys
+from pathlib import Path
+
+import gi
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+gi.require_version("GtkLayerShell", "0.1")
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, GtkLayerShell  # noqa: E402
+
+CONFIG = Path.home() / ".config"
+SAFETY_TIMEOUT_MS = 20000   # fade anyway if theme-switch never reports back
+SETTLE_MS = 220             # let Waybar, the dock and the wallpaper draw their first frame
+CARD_HOLD_MS = 1400         # how long "applied" stays readable
+PALETTE_KEYS = ("accent1", "accent2", "accent3", "accent4", "warn", "muted", "fg")
+
+
+def ease_in_out(t):
+    """Cubic ease-in-out: a soft start and a soft landing."""
+    return 4 * t * t * t if t < 0.5 else 1 - (-2 * t + 2) ** 3 / 2
+
+
+def read_palette(theme):
+    colors = {}
+    path = CONFIG / "themes" / theme / "colors.conf"
+    try:
+        for line in path.read_text().splitlines():
+            key, sep, value = line.partition("=")
+            value = value.strip()
+            if sep and len(value) == 7 and value.startswith("#"):
+                colors[key.strip()] = value
+    except OSError:
+        pass
+    return colors
+
+
+def read_tokens():
+    """Font and rounding from the shared design (personal overrides win)."""
+    tokens = {"font": "Noto Sans", "icon_font": "CaskaydiaCove Nerd Font Propo", "panel_radius": 12}
+    for path in (CONFIG / "design/design.json", CONFIG / "dark-floral/design.json"):
+        try:
+            data = json.loads(path.read_text())
+            tokens.update({k: data[k] for k in tokens if k in data})
+        except (OSError, ValueError):
+            pass
+    return tokens
+
+
+def card_css(c, tokens):
+    def rgba(hex_color, alpha):
+        r, g, b = (int(hex_color[i:i + 2], 16) for i in (1, 3, 5))
+        return f"rgba({r}, {g}, {b}, {alpha})"
+    return f"""
+window#floral-theme-card {{ background: transparent; }}
+#theme-card {{
+  background: {rgba(c['bg'], 0.94)};
+  border: 1px solid {rgba(c['accent1'], 0.35)};
+  border-radius: {int(tokens['panel_radius']) + 4}px;
+  padding: 16px 22px;
+  margin: 12px;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+}}
+#theme-icon {{ font-family: "{tokens['icon_font']}"; font-size: 26px; color: {c['accent1']}; margin-right: 14px; }}
+#theme-name {{ font-family: "{tokens['font']}"; font-size: 17px; font-weight: 700; color: {c['fg']}; }}
+#theme-status {{ font-family: "{tokens['font']}"; font-size: 12px; color: {c['muted']}; }}
+#theme-status.applied {{ color: {c['accent1']}; }}
+#theme-check {{ font-family: "{tokens['icon_font']}"; font-size: 20px; color: {c['accent1']}; margin-left: 16px; opacity: 0; transition: opacity 240ms ease; }}
+#theme-check.applied {{ opacity: 1; }}
+.swatch {{ min-width: 22px; min-height: 8px; border-radius: 4px; margin: 10px 4px 0 0; border: 1px solid {rgba(c['fg'], 0.12)}; }}
+"""
+
+
+class Veil:
+    """A full-screen snapshot of one monitor, drawn with a fading alpha."""
+
+    def __init__(self, monitor, pixbuf, on_drawn):
+        self.pixbuf = pixbuf
+        self.alpha = 1.0
+        self._on_drawn = on_drawn
+        self.window = Gtk.Window()
+        self.window.set_name("floral-theme-veil")
+        self.window.set_app_paintable(True)
+        visual = self.window.get_screen().get_rgba_visual()
+        if visual:
+            self.window.set_visual(visual)
+        GtkLayerShell.init_for_window(self.window)
+        GtkLayerShell.set_namespace(self.window, "floral-theme-veil")
+        GtkLayerShell.set_layer(self.window, GtkLayerShell.Layer.OVERLAY)
+        GtkLayerShell.set_monitor(self.window, monitor)
+        for edge in (GtkLayerShell.Edge.TOP, GtkLayerShell.Edge.BOTTOM,
+                     GtkLayerShell.Edge.LEFT, GtkLayerShell.Edge.RIGHT):
+            GtkLayerShell.set_anchor(self.window, edge, True)
+        GtkLayerShell.set_exclusive_zone(self.window, -1)  # cover the bar too
+        GtkLayerShell.set_keyboard_mode(self.window, GtkLayerShell.KeyboardMode.NONE)
+        area = Gtk.DrawingArea()
+        area.connect("draw", self._draw)
+        self.window.add(area)
+        self.area = area
+        self.window.connect("realize", self._pass_input_through)
+        self.window.show_all()
+
+    @staticmethod
+    def _pass_input_through(window):
+        try:
+            import cairo
+            window.input_shape_combine_region(cairo.Region())
+        except Exception:
+            pass  # clicks land on the veil for a second; harmless
+
+    def _draw(self, widget, cr):
+        width, height = widget.get_allocated_width(), widget.get_allocated_height()
+        cr.set_operator(0)  # CLEAR: start from a fully transparent surface
+        cr.paint()
+        cr.set_operator(2)  # OVER
+        cr.save()
+        cr.scale(width / self.pixbuf.get_width(), height / self.pixbuf.get_height())
+        Gdk.cairo_set_source_pixbuf(cr, self.pixbuf, 0, 0)
+        cr.paint_with_alpha(self.alpha)
+        cr.restore()
+        if self._on_drawn:
+            callback, self._on_drawn = self._on_drawn, None
+            GLib.idle_add(callback)
+        return True
+
+
+class ThemeCard:
+    """'Applying Sportcar' card that turns into 'Theme applied' with a check."""
+
+    def __init__(self, theme):
+        meta = {}
+        try:
+            meta = json.loads((CONFIG / "themes" / theme / "theme.json").read_text())
+        except (OSError, ValueError):
+            pass
+        palette = {"bg": "#0d0f12", "fg": "#ede6e3", "muted": "#929ba3", "accent1": "#d98279"}
+        palette.update(read_palette(theme))
+        provider = Gtk.CssProvider()
+        provider.load_from_data(card_css(palette, read_tokens()).encode())
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), provider,
+                                                 Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+        self.window = Gtk.Window()
+        self.window.set_name("floral-theme-card")
+        self.window.set_app_paintable(True)
+        visual = self.window.get_screen().get_rgba_visual()
+        if visual:
+            self.window.set_visual(visual)
+        GtkLayerShell.init_for_window(self.window)
+        GtkLayerShell.set_namespace(self.window, "floral-theme-card")
+        GtkLayerShell.set_layer(self.window, GtkLayerShell.Layer.OVERLAY)
+        GtkLayerShell.set_exclusive_zone(self.window, 0)
+        GtkLayerShell.set_keyboard_mode(self.window, GtkLayerShell.KeyboardMode.NONE)
+
+        card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        card.set_name("theme-card")
+        icon = Gtk.Label(label="󰏘")  # nf-md-palette
+        icon.set_name("theme-icon")
+        icon.set_valign(Gtk.Align.CENTER)
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        name = Gtk.Label(label=meta.get("name", theme))
+        name.set_name("theme-name")
+        name.set_halign(Gtk.Align.START)
+        self.status = Gtk.Label(label="Applying theme…")
+        self.status.set_name("theme-status")
+        self.status.set_halign(Gtk.Align.START)
+        swatches = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        for key in PALETTE_KEYS:
+            if key not in palette:
+                continue
+            swatch = Gtk.Box()
+            swatch.get_style_context().add_class("swatch")
+            style = Gtk.CssProvider()
+            style.load_from_data(f"* {{ background-color: {palette[key]}; }}".encode())
+            swatch.get_style_context().add_provider(style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+            swatches.pack_start(swatch, False, False, 0)
+        text.pack_start(name, False, False, 0)
+        text.pack_start(self.status, False, False, 0)
+        text.pack_start(swatches, False, False, 0)
+        self.check = Gtk.Label(label="󰄬")  # nf-md-check
+        self.check.set_name("theme-check")
+        self.check.set_valign(Gtk.Align.CENTER)
+        card.pack_start(icon, False, False, 0)
+        card.pack_start(text, True, True, 0)
+        card.pack_start(self.check, False, False, 0)
+        self.window.add(card)
+        self.window.show_all()
+
+    def applied(self):
+        self.status.set_text("Theme applied")
+        for widget in (self.status, self.check):
+            widget.get_style_context().add_class("applied")
+
+
+class Transition:
+    def __init__(self, args):
+        self.args = args
+        self.veils = []
+        self.card = None
+        self.done = False
+        self.fading = False
+        self._pending_draws = 0
+        snapshots = []
+        if args.snapshots:
+            try:
+                snapshots = json.loads(Path(args.snapshots, "monitors.json").read_text())
+            except (OSError, ValueError):
+                snapshots = []
+        display = Gdk.Display.get_default()
+        monitors = [display.get_monitor(i) for i in range(display.get_n_monitors())]
+        for snap in snapshots:
+            match = next((m for m in monitors if (m.get_geometry().x, m.get_geometry().y) == (snap["x"], snap["y"])), None)
+            if match is None and len(monitors) == len(snapshots) == 1:
+                match = monitors[0]
+            if match is None:
+                continue
+            try:
+                pixbuf = GdkPixbuf.Pixbuf.new_from_file(snap["path"])
+            except GLib.Error:
+                continue
+            self._pending_draws += 1
+            self.veils.append(Veil(match, pixbuf, self._veil_drawn))
+        # Created after the veils: Hyprland stacks newer overlay surfaces on top.
+        if args.card:
+            self.card = ThemeCard(args.theme)
+        if not self.veils:
+            self._ready()
+        GLib.io_add_watch(GLib.IOChannel.unix_new(sys.stdin.fileno()),
+                          GLib.PRIORITY_DEFAULT, GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, self._stdin)
+        GLib.timeout_add(SAFETY_TIMEOUT_MS, self._finish)
+
+    def _veil_drawn(self):
+        self._pending_draws -= 1
+        if self._pending_draws == 0:
+            # One more frame so the compositor has presented the snapshot.
+            GLib.timeout_add(50, self._ready)
+        return False
+
+    def _ready(self):
+        try:
+            print("ready", flush=True)
+        except (BrokenPipeError, OSError):
+            pass
+        return False
+
+    def _stdin(self, source, condition):
+        line = ""
+        if condition & GLib.IO_IN:
+            line = sys.stdin.readline()
+        if line.strip() == "done" or not line or condition & (GLib.IO_HUP | GLib.IO_ERR):
+            self._finish()
+            return False
+        return True
+
+    def _finish(self):
+        if self.done:
+            return False
+        self.done = True
+        GLib.timeout_add(SETTLE_MS, self._start_fade)
+        return False
+
+    def _start_fade(self):
+        if self.card:
+            self.card.applied()
+        if not self.veils:
+            GLib.timeout_add(CARD_HOLD_MS, self._quit)
+            return False
+        self._fade_start = None
+        self.veils[0].window.add_tick_callback(self._tick)
+        return False
+
+    def _tick(self, widget, clock):
+        now = clock.get_frame_time()
+        if self._fade_start is None:
+            self._fade_start = now
+        t = min(1.0, (now - self._fade_start) / (self.args.fade_ms * 1000))
+        alpha = 1 - ease_in_out(t)
+        for veil in self.veils:
+            veil.alpha = alpha
+            veil.area.queue_draw()
+        if t >= 1:
+            for veil in self.veils:
+                veil.window.destroy()
+            self.veils = []
+            GLib.timeout_add(CARD_HOLD_MS if self.card else 0, self._quit)
+            return GLib.SOURCE_REMOVE
+        return GLib.SOURCE_CONTINUE
+
+    def _quit(self):
+        if self.card:
+            self.card.window.destroy()  # Hyprland's layer animation fades it out
+        if self.args.snapshots:
+            shutil.rmtree(self.args.snapshots, ignore_errors=True)
+        Gtk.main_quit()
+        return False
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--theme", required=True)
+    parser.add_argument("--snapshots", help="folder with monitors.json and one image per monitor")
+    parser.add_argument("--fade-ms", type=int, default=650)
+    parser.add_argument("--no-card", dest="card", action="store_false")
+    args = parser.parse_args()
+    supported = getattr(GtkLayerShell, "is_supported", lambda: True)
+    if not Gtk.init_check(sys.argv)[0] or not supported():
+        print("unsupported", flush=True)
+        return 1
+    Transition(args)
+    Gtk.main()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,75 @@
+/* nwg-dock-hyprland, rendered by design/apply.py from the theme tokens. */
+* {
+    border: none;
+    font-family: "${font}", "${icon_font}", sans-serif;
+    font-weight: 600;
+    font-size: ${font_size}px;
+    transition: ${transition};
+}
+
+window {
+    background: transparent;
+    background-color: transparent;
+    padding: 0;
+}
+
+/* A floating capsule like the top bar's islands, lifted off the screen edge. */
+#box {
+    background-color: alpha(${bg}, ${panel_opacity});
+    background-image: none;
+    border: ${border_width}px solid alpha(${muted}, ${popup_border_opacity});
+    border-radius: ${capsule_radius}px;
+    padding: 5px 8px 3px 8px;
+    margin: 12px 16px 10px 16px;
+    box-shadow: ${shadow_mid};
+}
+
+button {
+    background: transparent;
+    background-color: transparent;
+    background-image: none;
+    box-shadow: none;
+    text-shadow: none;
+    border: none;
+    border-radius: ${control_radius}px;
+    min-width: ${control_height}px;
+    min-height: ${control_height}px;
+    padding: 4px 6px;
+    margin: 2px 2px;
+    color: ${muted};
+    transition: ${transition};
+}
+
+/* Hover grows the icon a little; pressing tints it with the accent. */
+button image { -gtk-icon-transform: scale(1); transition: ${transition}; }
+button:hover image { -gtk-icon-transform: scale(1.14); }
+button:hover {
+    background: alpha(${muted}, ${hover_opacity});
+    color: ${fg};
+}
+
+button:active {
+    background: alpha(${accent1}, 0.22);
+    color: ${fg};
+}
+
+button:focus {
+    outline: ${focus_ring};
+    outline-offset: ${focus_offset};
+}
+
+#active {
+    /* The focused dot carries the accent without shifting icon geometry. */
+    border: none;
+    border-radius: ${corner_radius}px;
+}
+
+
+tooltip {
+    background: alpha(${bg}, ${panel_opacity});
+    color: ${fg};
+    border: ${border_width}px solid alpha(${muted}, ${popup_border_opacity});
+    border-radius: ${control_radius}px;
+    box-shadow: ${shadow_low};
+}
+tooltip label { padding: 2px 4px; font-size: ${text_small}px; }

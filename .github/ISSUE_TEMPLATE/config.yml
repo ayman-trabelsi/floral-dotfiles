@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Full guide and troubleshooting
+    url: https://github.com/ayman-trabelsi/floral-dotfiles/blob/main/docs/GUIDE.md
+    about: Shortcuts, recovery, uninstall and common fixes.

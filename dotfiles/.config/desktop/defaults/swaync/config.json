@@ -1,0 +1,114 @@
+{
+  "$schema": "/etc/xdg/swaync/configSchema.json",
+  "positionX": "right",
+  "positionY": "top",
+  "layer": "overlay",
+  "control-center-layer": "top",
+  "layer-shell": true,
+  "cssPriority": "user",
+  "control-center-margin-top": 10,
+  "control-center-margin-bottom": 12,
+  "control-center-margin-right": 12,
+  "control-center-margin-left": 12,
+  "notification-2fa-action": true,
+  "notification-inline-replies": false,
+  "notification-body-image-height": 64,
+  "notification-body-image-width": 128,
+  "timeout": 4,
+  "timeout-low": 3,
+  "timeout-critical": 4,
+  "fit-to-screen": false,
+  "relative-timestamps": true,
+  "control-center-width": 434,
+  "control-center-height": 500,
+  "notification-window-width": 400,
+  "keyboard-shortcuts": true,
+  "notification-grouping": true,
+  "image-visibility": "when-available",
+  "transition-time": 180,
+  "hide-on-clear": false,
+  "hide-on-action": true,
+  "text-empty": "No notifications",
+  "widgets": [
+    "title",
+    "notifications",
+    "dnd"
+  ],
+  "widget-config": {
+    "title": {
+      "text": "Notifications",
+      "clear-all-button": true,
+      "button-text": "Clear all"
+    },
+    "dnd": {
+      "text": "Do Not Disturb"
+    },
+    "notifications": {
+      "vexpand": true
+    },
+    "buttons-grid": {
+      "buttons-per-row": 2,
+      "actions": [
+        {
+          "label": "\udb81\udda9  Wi-Fi",
+          "type": "toggle",
+          "command": "@HOME@/.config/swaync/quick.sh wifi",
+          "update-command": "@HOME@/.config/swaync/quick.sh wifi status"
+        },
+        {
+          "label": "\udb80\udcaf  Bluetooth",
+          "type": "toggle",
+          "command": "@HOME@/.config/swaync/quick.sh bt",
+          "update-command": "@HOME@/.config/swaync/quick.sh bt status"
+        },
+        {
+          "label": "\udb81\udd94  Night light",
+          "type": "toggle",
+          "command": "@HOME@/.config/swaync/quick.sh night",
+          "update-command": "@HOME@/.config/swaync/quick.sh night status"
+        },
+        {
+          "label": "\udb80\udd76  Stay awake",
+          "type": "toggle",
+          "command": "@HOME@/.config/swaync/quick.sh awake",
+          "update-command": "@HOME@/.config/swaync/quick.sh awake status"
+        }
+      ]
+    },
+    "volume": {
+      "label": "\udb81\udd7e",
+      "show-per-app": false
+    },
+    "backlight": {
+      "label": "\udb80\udcdf",
+      "device": "nvidia_wmi_ec_backlight"
+    },
+    "title#controls": {
+      "text": "Quick settings",
+      "clear-all-button": false
+    },
+    "buttons-grid#shortcuts": {
+      "buttons-per-row": 4,
+      "actions": [
+        {
+          "label": "\udb83\ude51",
+          "command": "@HOME@/.config/swaync/quick.sh shot"
+        },
+        {
+          "label": "\udb81\udc93",
+          "command": "@HOME@/.config/swaync/quick.sh settings"
+        },
+        {
+          "label": "\udb80\udf3e",
+          "command": "@HOME@/.config/swaync/quick.sh lock"
+        },
+        {
+          "label": "\udb81\udc25",
+          "command": "@HOME@/.config/swaync/quick.sh power"
+        }
+      ]
+    }
+  },
+  "control-center-positionX": "center",
+  "control-center-positionY": "top"
+}

@@ -1,0 +1,571 @@
+/* ─────────────────────────────────────────────────────────
+   Waybar — Floral
+   Spacious, Clean, Capsule Grouping
+   ───────────────────────────────────────────────────────── */
+
+* {
+  border: none;
+  border-radius: 0;
+  font-family: "${font}", "${icon_font}", sans-serif;
+  font-weight: 400;
+  font-size: ${font_size}px;
+  min-height: 0;
+  transition: ${transition};
+}
+
+/* ─── Bar Background ─── */
+window#waybar {
+  background: transparent;
+  color: ${fg};
+}
+
+/* ─── Tooltip ─── */
+/* Hover cards: bold first line, values, a dimmer hint (markup in the waybar config). */
+tooltip {
+  background: rgba(${rgb_bg}, 0.96);
+  border-radius: ${panel_radius}px;
+  border: ${border_width}px solid alpha(${muted}, ${popup_border_opacity});
+  color: ${fg};
+  padding: ${popup_padding_y}px ${popup_padding_x}px;
+  box-shadow: ${shadow_mid};
+}
+
+tooltip label {
+  color: ${fg};
+  font-size: ${text_small}px;
+  padding: 4px 2px;
+}
+
+/* ─────────────────────────────────────────────────────────
+   WORKSPACES
+   ───────────────────────────────────────────────────────── */
+
+#workspaces {
+  background: rgba(${rgb_bg}, 0.88);
+  border-radius: ${capsule_radius}px;
+  margin: 4px 8px;
+  padding: 0 8px;
+  border: 1px solid alpha(${muted}, ${border_opacity});
+  box-shadow: ${shadow_low};
+}
+
+#workspaces button {
+  font-weight: 600;
+  padding: 2px 10px;
+  color: ${muted};
+  border-radius: ${control_radius}px;
+  margin: 1px 2px;
+  font-size: ${text_small}px;
+  /* Emphasized motion: the active pill stretches and the old one shrinks back. */
+  transition: all ${motion_emphasized};
+}
+
+#workspaces button:hover {
+  background: rgba(${rgb_muted}, ${hover_opacity});
+  color: ${fg};
+}
+
+/* The active workspace pill stretches as it takes the accent. */
+#workspaces button.active {
+  background: ${accent1};
+  color: ${bg};
+  font-weight: 600;
+  border-radius: ${control_radius}px;
+  padding: 2px 18px;
+}
+
+/* Keyboard focus (GTK draws it only for keyboard navigation) */
+button:focus {
+  outline: ${focus_ring};
+  outline-offset: ${focus_offset};
+}
+
+#workspaces button.urgent {
+  background: ${error};
+  color: ${fg};
+  border-radius: ${control_radius}px;
+}
+
+/* ─────────────────────────────────────────────────────────
+   LEFT MODULES
+   ───────────────────────────────────────────────────────── */
+
+#custom-menu {
+  background: ${surface};
+  color: ${fg};
+  font-size: 16px;
+  font-weight: 900;
+  padding: 2px 12px;
+  margin: 4px 6px;
+  border-radius: ${capsule_radius}px;
+}
+
+#custom-menu:hover {
+  background: ${overlay};
+}
+
+#window {
+  background: rgba(${rgb_bg}, 0.75);
+  color: ${fg};
+  padding: 2px 12px;
+  margin: 4px 6px;
+  border-radius: ${capsule_radius}px;
+  border: 1px solid alpha(${muted}, ${border_opacity});
+  font-size: ${text_small}px;
+}
+
+/* ─────────────────────────────────────────────────────────
+   CENTER MODULES (Clock & Media)
+   ───────────────────────────────────────────────────────── */
+
+#clock {
+  background: rgba(${rgb_bg}, 0.88);
+  color: ${fg};
+  font-weight: 600;
+  font-size: ${font_size}px;
+  padding: 2px 24px;
+  margin: 4px 8px;
+  border-radius: ${capsule_radius}px;
+  border: 1px solid alpha(${muted}, ${border_opacity});
+  box-shadow: ${shadow_low};
+}
+
+#clock:hover {
+  background: rgba(${rgb_surface}, 0.95);
+  border-color: alpha(${muted}, ${border_strong_opacity});
+}
+
+#custom-playerctl {
+  background: rgba(${rgb_bg}, 0.75);
+  color: ${fg};
+  padding: 2px 14px;
+  margin: 4px 8px;
+  border-radius: ${capsule_radius}px;
+  border: 1px solid alpha(${muted}, ${border_opacity});
+  font-size: ${text_small}px;
+}
+
+/* music: event-driven module; paused dims, nothing playing hides */
+#custom-playerctl { padding: 2px 16px 2px 12px; box-shadow: ${shadow_low}; }
+#custom-playerctl:hover { border-color: alpha(${muted}, ${border_strong_opacity}); }
+#custom-playerctl.Paused { opacity: 0.6; }
+
+
+/* ─────────────────────────────────────────────────────────
+   RIGHT MODULES — Clean Unified Capsules
+   ───────────────────────────────────────────────────────── */
+
+/* Capsule containers for groups with generous spacing */
+#hardware,
+.hardware,
+#controls,
+.controls,
+#actions,
+.actions,
+#status,
+.status,
+#tray-area,
+.tray-area {
+  background: rgba(${rgb_bg}, 0.88);
+  border-radius: ${capsule_radius}px;
+  border: 1px solid alpha(${muted}, ${border_opacity});
+  padding: 0 6px;
+  margin: 4px 7px;
+  box-shadow: ${shadow_low};
+}
+
+/* Elements inside capsules share the capsule seamlessly */
+#hardware #cpu,
+#hardware #memory,
+#hardware #disk,
+#hardware #temperature,
+#hardware #custom-llama,
+#controls #battery,
+#controls #pulseaudio,
+#controls #network,
+#controls #bluetooth,
+#controls #backlight,
+#actions #custom-notification,
+#actions #custom-power,
+#actions #tray,
+#actions #power-profiles-daemon,
+#actions #custom-display-mode,
+#actions #custom-keyboard-layout,
+#actions #custom-theme,
+#cpu,
+#memory,
+#disk,
+#temperature,
+#battery,
+#pulseaudio,
+#network,
+#bluetooth,
+#backlight,
+#custom-llama,
+#custom-notification,
+#custom-power,
+#tray,
+#power-profiles-daemon,
+#custom-keyboard-layout,
+#custom-display-mode,
+#custom-theme,
+#custom-settings {
+  background: transparent;
+  color: ${muted};
+  padding: 2px 8px;
+  margin: 2px 2px;
+  border-radius: ${control_radius}px;
+  font-size: ${text_small}px;
+  border: none;
+  transition: ${transition};
+}
+
+/* Hover effects: the module lifts a pixel towards the middle of the bar. */
+window#waybar.top #cpu:hover, window#waybar.top #memory:hover, window#waybar.top #temperature:hover,
+window#waybar.top #custom-llama:hover, window#waybar.top #pulseaudio:hover, window#waybar.top #network:hover,
+window#waybar.top #battery:hover, window#waybar.top #backlight:hover, window#waybar.top #bluetooth:hover,
+window#waybar.top #custom-notification:hover, window#waybar.top #power-profiles-daemon:hover, window#waybar.top #custom-keyboard-layout:hover,
+window#waybar.top #custom-display-mode:hover {
+  margin-top: 1px; margin-bottom: 3px;
+}
+window#waybar.bottom #cpu:hover, window#waybar.bottom #memory:hover, window#waybar.bottom #temperature:hover,
+window#waybar.bottom #custom-llama:hover, window#waybar.bottom #pulseaudio:hover, window#waybar.bottom #network:hover,
+window#waybar.bottom #battery:hover, window#waybar.bottom #backlight:hover, window#waybar.bottom #bluetooth:hover,
+window#waybar.bottom #custom-notification:hover, window#waybar.bottom #power-profiles-daemon:hover, window#waybar.bottom #custom-keyboard-layout:hover,
+window#waybar.bottom #custom-display-mode:hover {
+  margin-top: 3px; margin-bottom: 1px;
+}
+
+#hardware #cpu:hover,
+#hardware #memory:hover,
+#hardware #temperature:hover,
+#hardware #custom-llama:hover,
+#controls #pulseaudio:hover,
+#controls #network:hover,
+#controls #battery:hover,
+#controls #backlight:hover,
+#actions #custom-notification:hover,
+#cpu:hover,
+#memory:hover,
+#pulseaudio:hover,
+#network:hover,
+#battery:hover,
+#backlight:hover,
+#temperature:hover,
+#custom-llama:hover,
+#power-profiles-daemon:hover,
+#custom-keyboard-layout:hover,
+#custom-display-mode:hover,
+#bluetooth:hover,
+#custom-notification:hover {
+  background: rgba(${rgb_surface}, 0.95);
+  color: ${fg};
+}
+
+#cpu {
+  color: ${muted};
+}
+
+#memory {
+  color: ${muted};
+}
+
+#temperature {
+  color: ${muted};
+}
+
+#backlight {
+  color: ${muted};
+}
+
+#custom-llama {
+  color: ${muted};
+}
+
+#pulseaudio {
+  color: ${muted};
+}
+
+#controls #pulseaudio.muted,
+#pulseaudio.muted {
+  color: ${accent1};
+}
+
+#network {
+  color: ${muted};
+}
+
+#controls #network.disconnected,
+#network.disconnected {
+  color: ${warn};
+}
+
+#battery {
+  color: ${muted};
+}
+
+#actions #battery.warning:not(.charging):not(.plugged),
+#battery.warning:not(.charging):not(.plugged) {
+  color: ${warn};
+}
+
+#actions #battery.critical:not(.charging):not(.plugged),
+#battery.critical:not(.charging):not(.plugged) {
+  color: ${error};
+  animation: blink 0.8s infinite alternate;
+}
+
+#custom-notification {
+  color: ${fg};
+  padding: 2px 6px;
+  font-size: ${font_size}px;
+}
+
+/* New notifications: the bell glows in the accent twice, then stays lit. */
+#custom-notification.notification,
+#custom-notification.dnd-notification {
+  color: ${accent1};
+  animation: bell-glow ${notification_motion} 2, bell-wiggle ${motion_overshoot} 2;
+}
+
+@keyframes bell-glow {
+  50% { background: alpha(${accent1}, 0.18); }
+}
+
+/* GTK 3 cannot rotate a label, so the bell rings by shifting its padding side to side. */
+@keyframes bell-wiggle {
+  20% { padding-left: 3px; padding-right: 9px; }
+  45% { padding-left: 9px; padding-right: 3px; }
+  70% { padding-left: 4px; padding-right: 8px; }
+  100% { padding-left: 6px; padding-right: 6px; }
+}
+
+/* Islands brighten their edge on hover. */
+#hardware:hover, #controls:hover, #status:hover, #tray-area:hover, #workspaces:hover {
+  border-color: alpha(${muted}, ${border_strong_opacity});
+}
+
+#custom-power {
+  color: ${muted};
+  padding: 2px 8px;
+  font-size: ${font_size}px;
+}
+
+#custom-power:hover {
+  background: ${error};
+  color: ${bg};
+}
+
+#tray {
+  padding: 2px 6px;
+}
+
+#tray > .passive {
+  -gtk-icon-effect: dim;
+}
+
+#tray > .needs-attention {
+  -gtk-icon-effect: highlight;
+}
+
+/* ─────────────────────────────────────────────────────────
+   ANIMATIONS
+   ───────────────────────────────────────────────────────── */
+
+@keyframes blink {
+  to {
+    opacity: 0.4;
+  }
+}
+
+/* Added by theme-switch: modules the theme file doesn't cover */
+#custom-awake, #custom-gaming, #custom-night-light {
+  background: transparent;
+  color: ${muted};
+  padding: 2px 8px;
+  margin: 2px 2px;
+  border-radius: ${control_radius}px;
+  font-size: ${text_small}px;
+}
+#bluetooth { color: ${muted}; }
+#bluetooth.off, #bluetooth.disabled { color: ${muted}; }
+#controls #bluetooth:hover, #bluetooth:hover,
+#controls #custom-awake:hover, #custom-awake:hover, #custom-gaming:hover, #custom-night-light:hover {
+  background: ${surface};
+  color: ${fg};
+}
+
+/* Screen recorder: a red dot and the running time, hidden while idle. */
+#custom-recording {
+  background: alpha(${error}, 0.16);
+  color: ${error};
+  padding: 2px 10px;
+  margin: 2px 2px;
+  border-radius: ${control_radius}px;
+  font-size: ${text_small}px;
+  font-weight: 700;
+  animation: recording-pulse 1.6s ease-in-out infinite alternate;
+}
+#custom-recording:hover { background: alpha(${error}, 0.28); }
+#custom-recording.idle { padding: 0; margin: 0; background: transparent; animation: none; }
+@keyframes recording-pulse { to { background: alpha(${error}, 0.06); } }
+#custom-night-light.on { color: ${accent2}; }
+#custom-night-light.off { padding: 0; margin: 0; }
+
+/* Enabled services stay neutral; warning states carry the attention colors. */
+#controls #bluetooth.connected, #bluetooth.connected,
+#custom-awake.on, #custom-gaming.on, #hardware #custom-llama.running, #custom-llama.running { color: ${fg}; }
+
+/* ─────────────────────────────────────────────────────────
+   AI ASSISTANTS (custom/ai): a sparkle; the name slides out while one runs,
+   the sparkle breathes while it works, a chip shows the local model.
+   ───────────────────────────────────────────────────────── */
+
+#custom-ai {
+  background: rgba(${rgb_bg}, 0.88);
+  border-radius: ${capsule_radius}px;
+  border: 1px solid alpha(${muted}, ${border_opacity});
+  box-shadow: ${shadow_low};
+  color: ${muted};
+  padding: 2px 12px;
+  margin: 4px 7px;
+}
+
+#custom-ai:hover {
+  color: ${fg};
+  border-color: alpha(${muted}, ${border_strong_opacity});
+}
+
+#custom-ai.running, #custom-ai.busy {
+  color: ${fg};
+  background: alpha(${accent1}, 0.16);
+  border-color: alpha(${accent1}, 0.45);
+  padding: 2px 14px;
+}
+
+#custom-ai.busy {
+  animation: ai-breathe 1.6s ease-in-out infinite alternate;
+}
+
+#custom-ai.local {
+  color: ${fg};
+}
+
+#custom-ai.hidden {
+  padding: 0;
+  margin: 0;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+}
+
+@keyframes ai-breathe {
+  to { background: alpha(${accent1}, 0.06); }
+}
+
+/* ─────────────────────────────────────────────────────────
+   SIDE BAR (Settings › Top bar › Edge: left or right)
+   Islands stack into a slim column; values sit under their icons.
+   ───────────────────────────────────────────────────────── */
+
+window#waybar.left #workspaces, window#waybar.right #workspaces,
+window#waybar.left #hardware, window#waybar.right #hardware,
+window#waybar.left #controls, window#waybar.right #controls,
+window#waybar.left #status, window#waybar.right #status,
+window#waybar.left #tray-area, window#waybar.right #tray-area {
+  padding: 6px 0;
+  margin: 4px 3px;
+}
+
+window#waybar.left #workspaces button, window#waybar.right #workspaces button {
+  padding: 6px 0;
+  margin: 2px 4px;
+}
+
+window#waybar.left #workspaces button.active, window#waybar.right #workspaces button.active {
+  padding: 12px 0;
+}
+
+window#waybar.left #clock, window#waybar.right #clock {
+  padding: 8px 0;
+  margin: 4px 3px;
+}
+
+window#waybar.left #custom-playerctl, window#waybar.right #custom-playerctl {
+  padding: 12px 0;
+  margin: 4px 3px;
+}
+
+window#waybar.left label.module, window#waybar.right label.module {
+  padding: 4px 0;
+  margin: 1px 4px;
+}
+
+/* ─────────────────────────────────────────────────────────
+   LAYOUTS (Settings › Top bar › Layout, floral bar layout NAME)
+   Islands is the look above; the others reshape it.
+   ───────────────────────────────────────────────────────── */
+
+/* Solid and Workstation: one strip; Floating pill: one capsule; Sidebar: one column. */
+window#waybar.floral-solid, window#waybar.floral-workstation {
+  background: rgba(${rgb_bg}, 0.96);
+  border-bottom: 1px solid alpha(${muted}, ${border_opacity});
+}
+
+window#waybar.floral-solid.bottom, window#waybar.floral-workstation.bottom {
+  border-bottom: none;
+  border-top: 1px solid alpha(${muted}, ${border_opacity});
+}
+
+window#waybar.floral-pill .modules-center {
+  background: rgba(${rgb_bg}, 0.92);
+  border-radius: ${round_radius}px;
+  border: 1px solid alpha(${muted}, ${border_opacity});
+  box-shadow: ${shadow_mid};
+  padding: 0 8px;
+}
+
+window#waybar.floral-sidebar {
+  background: rgba(${rgb_bg}, 0.92);
+  border-radius: ${panel_radius}px;
+  border: 1px solid alpha(${muted}, ${border_opacity});
+}
+
+window#waybar.floral-solid #workspaces, window#waybar.floral-solid #clock, window#waybar.floral-solid #custom-playerctl,
+window#waybar.floral-solid #hardware, window#waybar.floral-solid #controls, window#waybar.floral-solid #status,
+window#waybar.floral-solid #tray-area,
+window#waybar.floral-workstation #workspaces, window#waybar.floral-workstation #clock,
+window#waybar.floral-solid #custom-ai, window#waybar.floral-sidebar #custom-ai, window#waybar.floral-workstation #custom-ai,
+window#waybar.floral-workstation #controls, window#waybar.floral-workstation #status,
+window#waybar.floral-workstation #tray-area,
+window#waybar.floral-pill #workspaces, window#waybar.floral-pill #clock, window#waybar.floral-pill #custom-playerctl,
+window#waybar.floral-pill #status, window#waybar.floral-pill #tray-area,
+window#waybar.floral-sidebar #workspaces, window#waybar.floral-sidebar #clock, window#waybar.floral-sidebar #custom-playerctl,
+window#waybar.floral-sidebar #hardware, window#waybar.floral-sidebar #controls, window#waybar.floral-sidebar #status,
+window#waybar.floral-sidebar #tray-area {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  margin: 2px 2px;
+}
+
+window#waybar.floral-workstation #window {
+  background: transparent;
+  border: none;
+  color: ${muted};
+  padding: 0 10px;
+}
+
+window#waybar.floral-workstation #cpu, window#waybar.floral-workstation #memory,
+window#waybar.floral-workstation #temperature {
+  padding: 2px 6px;
+}
+
+/* Minimal: the clock and bell share the right island's look. */
+window#waybar.floral-minimal #clock {
+  padding: 2px 16px;
+}
+
+window#waybar.left #tray, window#waybar.right #tray {
+  padding: 4px 0;
+}

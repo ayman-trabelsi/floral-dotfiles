@@ -1,0 +1,65 @@
+name: checks
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '0 6 * * 1'  # weekly, to catch Hyprland updates that break the config
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: .github/scripts/lint.sh
+      - name: Installer smoke test (files only, throwaway HOME)
+        run: .github/scripts/check-install.sh
+      - name: Docs shortcuts match hyprland.lua
+        run: .github/scripts/check-docs.py
+      - name: Personal and generated files stay out of Git
+        run: .github/scripts/check-ignore.py
+      - name: Theme colors meet WCAG contrast targets
+        run: .github/scripts/check-contrast.py
+      - name: Templates use the shared design scales
+        run: .github/scripts/check-tokens.py
+      - name: A release into main names its version
+        if: github.base_ref == 'main' || github.ref == 'refs/heads/main'
+        run: .github/scripts/check-release.py
+
+  tests:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - run: pacman -Syu --noconfirm --needed git python python-gobject python-cairo python-jinja gtk3 gtk-layer-shell
+      - uses: actions/checkout@v7
+      - name: Unit tests (as a normal user; some installers refuse root)
+        run: |
+          useradd -m ci
+          chown -R ci "$GITHUB_WORKSPACE"
+          runuser -u ci -- git config --global --add safe.directory '*'
+          runuser -u ci -- git config --global user.email ci@example.invalid
+          runuser -u ci -- git config --global user.name CI
+          runuser -u ci -- python tests/run.py -v
+
+  packages:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - run: pacman -Sy --noconfirm
+      - uses: actions/checkout@v7
+      - name: Every package in dotfiles/.config/desktop/packages.txt exists in the official repos
+        run: pacman -Si $(sed -e 's/#.*//' -e '/^\[/d' dotfiles/.config/desktop/packages.txt) > /dev/null
+
+  hyprland:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - run: pacman -Syu --noconfirm --needed git python hyprland
+      - uses: actions/checkout@v7
+      - name: Verify config with the current Arch Hyprland
+        run: |
+          useradd -m ci
+          chown -R ci "$GITHUB_WORKSPACE"
+          runuser -u ci -- git config --global --add safe.directory '*'
+          runuser -u ci -- .github/scripts/check-hyprland.sh

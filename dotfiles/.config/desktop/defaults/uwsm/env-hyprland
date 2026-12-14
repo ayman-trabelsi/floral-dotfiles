@@ -1,0 +1,18 @@
+# Sourced by UWSM before Hyprland starts and exported to the systemd user session,
+# so apps launched by Hyprland AND by systemd units (nwg-drawer, waybar) see the same env.
+export ELECTRON_OZONE_PLATFORM_HINT=auto
+export MOZ_ENABLE_WAYLAND=1
+export GDK_BACKEND="wayland,x11,*"
+export QT_QPA_PLATFORM="wayland;xcb"
+export QT_QPA_PLATFORMTHEME=qt5ct
+export GTK_THEME=adw-gtk3-dark
+export HYPRSHOT_DIR="$HOME/Pictures/Screenshots"
+export __GL_THREADED_OPTIMIZATIONS=1
+export XCURSOR_SIZE=24
+export HYPRCURSOR_SIZE=24
+
+# Render on the Intel iGPU (it drives the laptop panel) so the NVIDIA dGPU can sleep;
+# keep the dGPU listed for its HDMI port. Inactive until the /etc/udev/rules.d/90-dri.rules symlinks exist.
+if [ -e /dev/dri/intel-igpu ] && [ -e /dev/dri/nvidia-dgpu ]; then
+    export AQ_DRM_DEVICES=/dev/dri/intel-igpu:/dev/dri/nvidia-dgpu
+fi

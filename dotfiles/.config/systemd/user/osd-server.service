@@ -1,0 +1,13 @@
+[Unit]
+Description=OSD indicators (volume, brightness, mic) for Hyprland
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.config/osd/osd-server.py
+Restart=on-failure
+RestartSec=2s
+
+[Install]
+WantedBy=graphical-session.target

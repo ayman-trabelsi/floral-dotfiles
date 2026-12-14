@@ -1,0 +1,7 @@
+{
+  "general.gaps_in": 6,
+  "general.gaps_out": 12,
+  "general.border_size": 1,
+  "decoration.rounding": 7,
+  "input.sensitivity": 0.05
+}

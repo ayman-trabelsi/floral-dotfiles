@@ -1,0 +1,162 @@
+/* Floral Settings: same surfaces, radii and accent rules as Waybar and quick settings. */
+window { background: transparent; color: $fg; }
+.settings-content { background-color: alpha($bg, 0.96); }
+
+/* Split header: the sidebar half carries the title, the page half the breadcrumb
+   and window buttons, so the sidebar runs from the top edge to the bottom. */
+.settings-titlebar { background: transparent; border: none; box-shadow: none; padding: 0; }
+headerbar.settings-header, headerbar.sidebar-header {
+  background-image: none; box-shadow: none; border: none;
+  min-height: 48px; padding: 0 ${panel_padding}px;
+}
+headerbar.settings-header {
+  background: alpha($bg, 0.96);
+  border-bottom: 1px solid alpha($muted, ${divider_opacity});
+  border-radius: 0 ${panel_radius}px 0 0;
+}
+headerbar.sidebar-header {
+  background: $surface;
+  border-right: 1px solid alpha($muted, ${divider_opacity});
+  border-radius: ${panel_radius}px 0 0 0;
+}
+.brand-mark { background: $accent1; color: $bg; border-radius: ${small_radius}px; min-width: 24px; min-height: 24px; }
+.brand-title { color: $fg; font-weight: 700; font-size: ${text_title}px; }
+headerbar.settings-header .crumb-group { color: $muted; }
+headerbar.settings-header .crumb-page { color: $fg; font-weight: 600; }
+headerbar button.refresh-control { background: transparent; border: none; min-height: 24px; min-width: 24px; padding: 4px; }
+headerbar button.refresh-control:hover { background: alpha($muted, ${hover_opacity}); }
+
+/* Sidebar: a surface panel with search, grouped pages and the theme footer. */
+.sidebar {
+  background-color: $surface; background-image: none;
+  border-right: 1px solid alpha($muted, ${divider_opacity});
+  padding: 4px 12px 12px 12px;
+}
+.sidebar .settings-search { margin: 0 0 6px 0; background: $bg; border-color: alpha($muted, ${border_opacity}); min-height: ${control_height}px; }
+.nav-group { color: $muted; font-size: ${text_small}px; font-weight: 600; margin: 12px 10px 4px 10px; }
+.sidebar button.nav-item {
+  background: transparent; border-color: transparent; color: $muted;
+  min-height: 26px; padding: 3px 8px; border-radius: ${control_radius}px;
+}
+.sidebar button.nav-item:hover { background: alpha($muted, ${hover_opacity}); color: $fg; }
+.sidebar button.nav-item.selected { background: alpha($accent1, 0.16); color: $fg; border-color: transparent; box-shadow: inset 3px 0 0 $accent1; }
+.nav-icon { background: $overlay; border-radius: ${round_radius}px; min-width: 22px; min-height: 22px; color: $fg; }
+.sidebar button.nav-item.selected .nav-icon { background: $accent1; color: $bg; }
+.sidebar-art {
+  background-image: url("$floral_compact_uri");
+  background-repeat: no-repeat;
+  background-position: center bottom;
+  background-size: contain;
+  min-height: 0;
+  margin: 8px 0;
+}
+.sidebar-footer { border-top: 1px solid alpha($muted, ${divider_opacity}); padding: 10px 10px 0 10px; }
+.theme-dot { background: $accent1; border-radius: ${round_radius}px; min-width: 8px; min-height: 8px; }
+
+/* Page body: an icon tile beside the title and its one-line description. */
+.settings-page { padding: 24px 28px 28px 28px; }
+.page-hero { margin-bottom: 4px; }
+.page-icon {
+  background: alpha($accent1, 0.16); color: $accent1;
+  border-radius: ${round_radius}px; min-width: 44px; min-height: 44px;
+}
+.page-title { color: $fg; font-size: ${text_heading}px; font-weight: 700; }
+.settings-page > label.muted { margin-bottom: 4px; }
+.section { color: $fg; font-size: ${text_title}px; font-weight: 600; margin-top: 20px; margin-bottom: ${spacing}px; }
+.muted { color: $muted; font-size: ${text_small}px; }
+.status-message { color: $muted; font-size: ${text_small}px; }
+
+/* Footer: the same key hints as the launcher, and the latest result. */
+.settings-footer {
+  background: alpha($bg, 0.96); border-top: 1px solid alpha($muted, ${divider_opacity});
+  padding: 8px 28px; border-radius: 0 0 ${panel_radius}px 0;
+}
+.key-hint {
+  background: $overlay; color: $fg; font-size: ${text_caption}px;
+  border-radius: ${small_radius}px; padding: 2px 6px;
+}
+.key-action { color: $muted; font-size: ${text_caption}px; margin-right: 10px; }
+
+/* Home: wallpaper and theme hero, then one tile per page. */
+.home-hero {
+  background-color: $surface; border: 1px solid alpha($muted, ${border_opacity});
+  border-radius: ${panel_radius}px; padding: ${panel_padding}px;
+  box-shadow: ${shadow_low};
+}
+.home-wallpaper { background-color: $overlay; border-radius: ${tile_radius}px; }
+.home-greeting { color: $fg; font-size: ${text_heading}px; font-weight: 700; }
+.home-tiles flowboxchild { padding: 0; }
+button.home-tile {
+  background: $surface; background-image: none;
+  border: 1px solid alpha($muted, ${border_opacity});
+  border-radius: ${panel_radius}px; padding: 14px; box-shadow: none;
+  transition: ${transition};
+}
+button.home-tile:hover { background: $overlay; border-color: alpha($accent1, 0.5); }
+.home-tile-icon { background: alpha($accent1, 0.16); color: $accent1; border-radius: ${round_radius}px; min-width: 30px; min-height: 30px; }
+.home-tile-value { color: $fg; font-weight: 600; font-size: ${text_title}px; }
+
+/* Cards and rows: icon tile, title, description, control. */
+.settings-card {
+  background-color: $surface;
+  border: 1px solid alpha($muted, ${border_opacity});
+  border-radius: ${panel_radius}px;
+  padding: 2px ${panel_padding}px;
+}
+.setting-row { border-color: alpha($muted, ${border_opacity}); }
+.settings-card .setting-row { padding: 12px 0; border-bottom: 1px solid alpha($muted, ${divider_opacity}); }
+.settings-card .setting-row:last-child { border-bottom: none; }
+.row-icon { background: $overlay; border-radius: ${round_radius}px; min-width: 32px; min-height: 32px; color: $accent1; }
+.setting-title { font-weight: 600; }
+.row-value { color: $fg; }
+.settings-card .section-description { padding: 12px 0; }
+.settings-card .section { margin-top: 12px; }
+spinbutton { min-height: 26px; }
+spinbutton button, spinbutton entry { min-height: 24px; padding: 3px 6px; }
+
+/* Segmented choices: a sunken track with a raised selected pill. */
+.segmented { background: $bg; border: 1px solid alpha($muted, ${border_opacity}); border-radius: ${control_radius}px; padding: 3px; }
+.segmented button { background: transparent; border: none; color: $muted; min-height: 24px; padding: 2px 12px; border-radius: ${small_radius}px; }
+.segmented button:hover { color: $fg; background: alpha($muted, ${hover_opacity}); }
+.segmented button:checked { background: $overlay; color: $fg; }
+
+/* Theme picker cards. Preview colors come from each theme's own palette. */
+.theme-grid { padding: 14px 0; }
+button.theme-card {
+  padding: 0; border-radius: ${panel_radius}px; background: $bg;
+  border: 1px solid alpha($muted, ${border_opacity});
+}
+button.theme-card:hover { border-color: alpha($muted, ${border_strong_opacity}); background: $bg; }
+button.theme-card.active { border: 2px solid $accent1; }
+.theme-preview { min-height: 78px; padding: 8px; border-radius: ${panel_radius}px ${panel_radius}px 0 0; }
+.theme-bar { min-height: 10px; border-radius: ${round_radius}px; }
+.theme-window { border-radius: ${small_radius}px; padding: 6px; }
+.theme-pane, .theme-accent { border-radius: ${small_radius}px; min-height: 40px; }
+.theme-caption { background: $surface; padding: 8px 10px; border-radius: 0 0 ${panel_radius}px ${panel_radius}px; }
+.theme-chip { border-radius: ${round_radius}px; min-width: 10px; min-height: 10px; }
+.theme-state { color: $accent1; font-size: ${text_small}px; font-weight: 600; }
+
+/* Search stays neutral; the accent identifies keyboard focus and selection. */
+.settings-results { background: transparent; margin: 24px 28px 28px; }
+.settings-results row { background: $surface; color: $fg; padding: 12px 16px; margin-bottom: 8px; border: 1px solid alpha($muted, ${border_opacity}); border-radius: ${control_radius}px; }
+.settings-results row:hover { background: $overlay; }
+.settings-results row:selected { background: alpha($accent1, 0.16); border-color: alpha($accent1, 0.5); }
+button:focus,
+entry:focus,
+switch:focus,
+scale:focus,
+row:focus {
+  outline: ${focus_ring};
+  outline-offset: ${focus_offset};
+}
+
+/* Settings › Keys: shortcut buttons and the editor dialog. */
+button.shortcut { min-width: 64px; font-weight: 600; }
+.shortcut-editor, .shortcut-editor > box, .shortcut-editor .dialog-action-area {
+  background-color: $surface; background-image: none; color: $fg;
+}
+.shortcut-editor checkbutton label, .shortcut-editor .setting-title, .shortcut-editor label { color: $fg; }
+.shortcut-editor label.muted { color: $warn; }
+.shortcut-editor label:disabled { color: alpha($fg, 0.4); }
+/* A slider's level sits at its right in muted figures, like quick settings. */
+scale value { color: $muted; font-size: ${text_small}px; font-feature-settings: "tnum"; min-width: 36px; }

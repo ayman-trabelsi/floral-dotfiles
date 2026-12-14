@@ -1,0 +1,8 @@
+# Overrides /usr/share/dbus-1/services/org.mpris.MediaPlayer2.playerctld.service.
+# Without SystemdService, any `playerctl -p playerctld` call (media keys, waybar)
+# started a second playerctld outside systemd, and playerctld.service then failed
+# with "could not acquire bus name: playerctld is already running".
+[D-BUS Service]
+Name=org.mpris.MediaPlayer2.playerctld
+Exec=/usr/bin/playerctld
+SystemdService=playerctld.service

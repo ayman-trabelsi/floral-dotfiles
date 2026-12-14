@@ -1,0 +1,34 @@
+/* Libadwaita and modern GTK4 use CSS custom properties for their palette. */
+:root {
+  --accent-color: $accent1;
+  --accent-bg-color: $accent1;
+  --accent-fg-color: $bg;
+  --window-bg-color: $bg;
+  --window-fg-color: $fg;
+  --view-bg-color: $surface;
+  --view-fg-color: $fg;
+  --headerbar-bg-color: $surface;
+  --headerbar-fg-color: $fg;
+  --card-bg-color: $surface;
+  --card-fg-color: $fg;
+  --popover-bg-color: $surface;
+  --popover-fg-color: $fg;
+  --dialog-bg-color: $surface;
+  --dialog-fg-color: $fg;
+  --sidebar-bg-color: $surface;
+  --sidebar-fg-color: $fg;
+  --destructive-color: $error;
+  --destructive-bg-color: $error;
+  --destructive-fg-color: $fg;
+  --warning-color: $warn;
+  --success-color: $accent4;
+}
+
+/* GTK4 draws the popover frame on contents, avoiding two nested borders. */
+popover { background: transparent; border: none; padding: 0; }
+popover > contents {
+  background: $bg; color: $fg;
+  border: ${border_width}px solid alpha($muted, $popup_border_opacity);
+  border-radius: ${panel_radius}px; padding: ${popup_spacing}px;
+}
+popover modelbutton { padding: ${popup_padding_y}px ${popup_padding_x}px; font-size: ${font_size}px; }

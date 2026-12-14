@@ -1,0 +1,322 @@
+{
+  "layer": "top",
+  "position": "top",
+  "height": 40,
+  "margin-top": 10,
+  "margin-left": 12,
+  "margin-right": 12,
+  "spacing": 10,
+  "modules-left": [
+    "hyprland/workspaces",
+    "custom/playerctl"
+  ],
+  "modules-center": [
+    "clock"
+  ],
+  "modules-right": [
+    "custom/ai",
+    "group/hardware",
+    "group/controls",
+    "group/status",
+    "group/tray-area"
+  ],
+  "group/hardware": {
+    "orientation": "horizontal",
+    "modules": [
+      "cpu",
+      "memory",
+      "temperature",
+      "custom/llama"
+    ]
+  },
+  "group/controls": {
+    "orientation": "horizontal",
+    "modules": [
+      "pulseaudio",
+      "backlight",
+      "bluetooth",
+      "custom/awake"
+    ]
+  },
+  "hyprland/workspaces": {
+    "all-outputs": true,
+    "active-only": false,
+    "sort-by": "number",
+    "format": "{name} {windows}",
+    "workspace-taskbar": {
+      "enable": true,
+      "update-active-window": true,
+      "format": "{icon}",
+      "icon-size": 16,
+      "icon-theme": "Papirus-Dark",
+      "orientation": "horizontal"
+    }
+  },
+  "custom/playerctl": {
+    "format": "{}",
+    "return-type": "json",
+    "exec": "~/.config/waybar/scripts/playerctl.py",
+    "on-click": "~/.config/hypr/scripts/playerctl_action.sh play-pause",
+    "on-scroll-up": "~/.config/hypr/scripts/playerctl_action.sh next",
+    "on-scroll-down": "~/.config/hypr/scripts/playerctl_action.sh previous",
+    "escape": false,
+    "max-length": 28
+  },
+  "clock": {
+    "interval": 5,
+    "format": "<span size=\"140%\" weight=\"bold\">{0:%H:%M}</span>  <span weight=\"normal\">{0:%a, %b %d}</span>",
+    "tooltip-format": "<big>{:%A, %B %d}</big>\n\nClick: calendar and notifications\nRight-click: quick settings",
+    "tooltip": true,
+    "on-click": "/usr/bin/python @HOME@/.config/swaync/panel.py calendar",
+    "on-click-right": "/usr/bin/python @HOME@/.config/swaync/panel.py right"
+  },
+  "custom/llama": {
+    "format": "{}",
+    "return-type": "json",
+    "interval": 30,
+    "signal": 8,
+    "exec": "~/.config/waybar/scripts/llama-ctl.sh status",
+    "on-click": "~/.config/waybar/scripts/llama-ctl.sh toggle",
+    "on-click-middle": "~/.config/waybar/scripts/llama-ctl.sh menu",
+    "on-click-right": "~/.config/waybar/scripts/llama-ctl.sh logs",
+    "tooltip": true
+  },
+  "cpu": {
+    "interval": 5,
+    "format": "󰍛 {usage}%",
+    "states": {
+      "warning": 70,
+      "critical": 90
+    },
+    "tooltip": true,
+    "tooltip-format": "<b>System</b>\nCPU {usage}% · load {load}\n\n<span size=\"small\" alpha=\"70%\">Hover: memory, temperature and AI</span>"
+  },
+  "memory": {
+    "interval": 5,
+    "format": "󰘚 {used:0.1f}G",
+    "tooltip-format": "<b>Memory {percentage}%</b>\n{used:0.1f} of {total:0.1f} GiB in use\nSwap {swapUsed:0.1f} GiB",
+    "states": {
+      "warning": 75,
+      "critical": 90
+    }
+  },
+  "temperature": {
+    "hwmon-path-abs": "/sys/devices/platform/coretemp.0/hwmon",
+    "input-filename": "temp1_input",
+    "critical-threshold": 80,
+    "interval": 5,
+    "format": "󰔏 {temperatureC}°C",
+    "tooltip": true,
+    "tooltip-format": "<b>CPU temperature</b>\n{temperatureC} °C"
+  },
+  "backlight": {
+    "format": "{icon}",
+    "format-icons": [
+      "󰃞",
+      "󰃟",
+      "󰃠"
+    ],
+    "on-scroll-up": "brightnessctl set 5%+",
+    "on-scroll-down": "brightnessctl set 5%-",
+    "smooth-scrolling-threshold": 5,
+    "tooltip": true,
+    "tooltip-format": "<b>Brightness {percent}%</b>\n\n<span size=\"small\" alpha=\"70%\">Scroll: adjust</span>"
+  },
+  "pulseaudio": {
+    "scroll-step": 5,
+    "format": "{icon} {volume}%",
+    "format-muted": "󰝟 Muted",
+    "format-icons": {
+      "headphone": "󰋋",
+      "hands-free": "󰋋",
+      "headset": "󰋋",
+      "phone": "󰏲",
+      "portable": "󰏲",
+      "car": "󰄋",
+      "default": [
+        "󰕿",
+        "󰖀",
+        "󰕾"
+      ]
+    },
+    "states": {
+      "warning": 85
+    },
+    "on-scroll-up": "wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ 5%+",
+    "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-",
+    "smooth-scrolling-threshold": 5,
+    "tooltip": true,
+    "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+    "on-click-right": "~/.config/desktop/floral settings Sound",
+    "tooltip-format": "Volume: {volume}%\nHover to expand brightness, display, Bluetooth and stay-awake controls\nClick: mute · Right-click: sound settings"
+  },
+  "network": {
+    "interval": 5,
+    "format-wifi": "{icon}",
+    "format-icons": [
+      "󰤯",
+      "󰤟",
+      "󰤢",
+      "󰤥",
+      "󰤨"
+    ],
+    "format-ethernet": "󰈀",
+    "format-linked": "󰤨 !",
+    "format-disconnected": "󰤮 Off",
+    "tooltip-format-wifi": "<b>{essid}</b>\nSignal {signalStrength}% · {ipaddr}\n⇣ {bandwidthDownBytes}  ⇡ {bandwidthUpBytes}\n\n<span size=\"small\" alpha=\"70%\">Click: Wi-Fi networks · Right-click: quick settings</span>",
+    "tooltip-format-ethernet": "<b>Ethernet</b>\n{ifname} · {ipaddr}\n⇣ {bandwidthDownBytes}  ⇡ {bandwidthUpBytes}\n\n<span size=\"small\" alpha=\"70%\">Click: Wi-Fi networks · Right-click: quick settings</span>",
+    "on-click-right": "/usr/bin/python @HOME@/.config/swaync/panel.py right",
+    "on-click": "~/.config/desktop/floral settings 'Wi-Fi & network'",
+    "tooltip-format-disconnected": "<b>Offline</b>\nWi-Fi is off or not connected\n\n<span size=\"small\" alpha=\"70%\">Click: Wi-Fi networks · Right-click: quick settings</span>",
+    "tooltip-format-linked": "<b>{essid}</b>\nConnecting, no address yet\n\n<span size=\"small\" alpha=\"70%\">Click: Wi-Fi networks · Right-click: quick settings</span>"
+  },
+  "battery": {
+    "interval": 10,
+    "states": {
+      "warning": 25,
+      "critical": 10
+    },
+    "format": "{icon} {capacity}%",
+    "format-icons": [
+      "󰁺",
+      "󰁻",
+      "󰁼",
+      "󰁽",
+      "󰁾",
+      "󰁿",
+      "󰂁",
+      "󰂂",
+      "󰁹"
+    ],
+    "format-full": "󰂅 {capacity}%",
+    "format-charging": "󰂄 {capacity}%",
+    "tooltip": true,
+    "format-time": "{H} h {M} min",
+    "tooltip-format": "<b>Battery {capacity}%</b>\n{timeTo}\nPower draw {power:.1f} W\n\n<span size=\"small\" alpha=\"70%\">Click: Power &amp; battery</span>",
+    "tooltip-format-charging": "<b>Charging {capacity}%</b>\n{timeTo}\n\n<span size=\"small\" alpha=\"70%\">Click: Power &amp; battery</span>",
+    "tooltip-format-full": "<b>Battery full</b>\n\n<span size=\"small\" alpha=\"70%\">Click: Power &amp; battery</span>",
+    "on-click": "~/.config/desktop/floral settings 'Power & battery'"
+  },
+  "tray": {
+    "icon-size": 16,
+    "spacing": 12
+  },
+  "custom/notification": {
+    "tooltip": true,
+    "format": "{icon} {text}",
+    "format-icons": {
+      "notification": "󰂚",
+      "none": "󰂚",
+      "dnd-notification": "󰂛",
+      "dnd-none": "󰂛",
+      "inhibited-notification": "󰂚",
+      "inhibited-none": "󰂚",
+      "dnd-inhibited-notification": "󰂛",
+      "dnd-inhibited-none": "󰂛"
+    },
+    "return-type": "json",
+    "exec-if": "which swaync-client",
+    "exec": "swaync-client -swb | sed -u 's/\"text\": \"0\"/\"text\": \"\"/'",
+    "on-click": "/usr/bin/python @HOME@/.config/swaync/panel.py calendar",
+    "on-click-right": "swaync-client -d -sw",
+    "escape": true
+  },
+  "custom/recording": {
+    "format": "{}",
+    "return-type": "json",
+    "exec": "~/.config/hypr/scripts/screen_record.sh watch",
+    "on-click": "~/.config/hypr/scripts/screen_record.sh stop"
+  },
+  "custom/gaming": {
+    "format": "{}",
+    "return-type": "json",
+    "interval": 60,
+    "signal": 10,
+    "exec": "~/.config/hypr/scripts/gaming_mode.sh json",
+    "on-click": "~/.config/hypr/scripts/gaming_mode.sh off"
+  },
+  "custom/night-light": {
+    "format": "{}",
+    "return-type": "json",
+    "interval": 60,
+    "signal": 11,
+    "exec": "~/.config/hypr/scripts/night_light.sh json",
+    "on-click": "~/.config/hypr/scripts/night_light.sh off"
+  },
+  "custom/awake": {
+    "format": "{}",
+    "return-type": "json",
+    "interval": 60,
+    "signal": 9,
+    "exec": "~/.config/swaync/quick.sh awake json",
+    "on-click": "SWAYNC_TOGGLE_STATE=false ~/.config/swaync/quick.sh awake"
+  },
+  "bluetooth": {
+    "format": "󰂯",
+    "format-off": "󰂲",
+    "format-disabled": "󰂲",
+    "format-connected": "󰂱 {num_connections}",
+    "tooltip-format": "Bluetooth: on ({controller_alias})\n\nLeft-click: Bluetooth on/off\nRight-click: Bluetooth devices",
+    "tooltip-format-off": "Bluetooth: off\n\nLeft-click: Bluetooth on/off\nRight-click: Bluetooth devices",
+    "tooltip-format-disabled": "Bluetooth: blocked\n\nRight-click: Bluetooth devices",
+    "tooltip-format-connected": "Bluetooth: connected\n{device_enumerate}\n\nLeft-click: Bluetooth on/off\nRight-click: Bluetooth devices",
+    "tooltip-format-enumerate-connected": "  {device_alias}",
+    "on-click": "sh -c 'bluetoothctl show | grep -q \"Powered: yes\" && bluetoothctl power off || bluetoothctl power on'",
+    "on-click-right": "~/.config/desktop/floral settings Bluetooth"
+  },
+  "custom/display-mode": {
+    "format": "{}",
+    "return-type": "json",
+    "exec": "~/.config/waybar/scripts/display-mode.sh watch",
+    "on-click": "~/.config/waybar/scripts/display-mode.sh menu",
+    "tooltip": true
+  },
+  "fixed-center": true,
+  "power-profiles-daemon": {
+    "format": "{icon}",
+    "tooltip-format": "Power profile: {profile}\n\nClick: next profile",
+    "tooltip": true,
+    "format-icons": {
+      "default": "󰾅",
+      "performance": "󰓅",
+      "balanced": "󰾅",
+      "power-saver": "󰾆"
+    }
+  },
+  "custom/keyboard-layout": {
+    "format": "{}",
+    "return-type": "json",
+    "exec": "/usr/bin/python ~/.config/waybar/scripts/keyboard-layout.py",
+    "on-click": "hyprctl switchxkblayout all next",
+    "tooltip": true
+  },
+  "group/status": {
+    "orientation": "horizontal",
+    "modules": [
+      "custom/recording",
+      "custom/gaming",
+      "custom/night-light",
+      "custom/display-mode",
+      "network",
+      "battery",
+      "power-profiles-daemon",
+      "custom/keyboard-layout"
+    ]
+  },
+  "group/tray-area": {
+    "orientation": "horizontal",
+    "modules": [
+      "tray",
+      "custom/notification"
+    ]
+  },
+  "custom/ai": {
+    "format": "{}",
+    "return-type": "json",
+    "exec": "/usr/bin/python ~/.config/waybar/scripts/ai_status.py",
+    "on-click": "~/.config/hypr/scripts/ai_cli.sh",
+    "on-click-right": "~/.config/hypr/scripts/ai_cli.sh --last",
+    "on-click-middle": "~/.config/hypr/scripts/ai_cli.sh --toggle-local",
+    "tooltip": true
+  }
+}

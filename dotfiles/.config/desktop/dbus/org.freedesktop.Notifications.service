@@ -1,0 +1,7 @@
+# Overrides the system's notification activation files. mako, dunst and SwayNC each ship
+# one for org.freedesktop.Notifications, and the bus may pick any of them; this one makes
+# a notification sent while nothing is running always start swaync.service.
+[D-BUS Service]
+Name=org.freedesktop.Notifications
+Exec=/usr/bin/swaync
+SystemdService=swaync.service

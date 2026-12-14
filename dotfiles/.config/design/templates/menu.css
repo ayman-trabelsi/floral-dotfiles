@@ -1,0 +1,33 @@
+/* Floral menu (Super + Alt + Space): a searchable list of desktop controls. */
+#floral-menu { background: transparent; }
+.floral-menu {
+  background: alpha($bg, $panel_opacity);
+  border: ${border_width}px solid alpha($muted, $popup_border_opacity);
+  border-radius: ${panel_radius}px;
+  box-shadow: ${shadow_high};
+  color: $fg;
+  font-family: "$font";
+}
+entry.menu-search {
+  margin: ${panel_padding}px ${panel_padding}px 8px ${panel_padding}px;
+  background: $surface; color: $fg; border: 1px solid alpha($muted, ${border_opacity});
+  border-radius: ${round_radius}px; min-height: 40px; padding: 0 14px; box-shadow: none;
+  font-size: ${font_size}px;
+}
+entry.menu-search:focus { border-color: alpha($accent1, 0.6); }
+list.menu-list { background: transparent; padding: 0 8px 8px 8px; }
+.menu-group { color: $muted; font-size: ${text_small}px; font-weight: 600; margin: 10px 10px 4px 10px; }
+row.menu-row {
+  background: transparent; color: $fg; padding: 6px 10px;
+  border-radius: ${control_radius}px; transition: ${transition};
+}
+row.menu-row:hover { background: alpha($muted, ${hover_opacity}); }
+row.menu-row:selected { background: alpha($accent1, 0.16); color: $fg; box-shadow: inset 0 0 0 ${border_width}px alpha($accent1, 0.45); }
+row.menu-row:selected .menu-icon { background: $accent1; color: $bg; }
+.menu-icon { background: $overlay; color: $fg; border-radius: ${round_radius}px; min-width: 28px; min-height: 28px; }
+.menu-footer { border-top: 1px solid alpha($muted, ${divider_opacity}); padding: 8px ${panel_padding}px; }
+.floral-menu .key-hint {
+  background: $overlay; color: $fg; font-size: ${text_caption}px;
+  border-radius: ${small_radius}px; padding: 2px 6px;
+}
+.floral-menu .key-action { color: $muted; font-size: ${text_caption}px; margin-right: 10px; }

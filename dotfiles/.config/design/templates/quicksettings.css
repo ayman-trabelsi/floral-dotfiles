@@ -1,0 +1,41 @@
+window#floral-quick-settings, window#floral-quick-backdrop { background: transparent; }
+.quick-settings {
+  background: alpha($bg, $panel_opacity); color: $fg; padding: 14px; margin: 12px;
+  border: ${border_width}px solid alpha($muted, ${border_opacity}); border-radius: ${panel_radius}px;
+  box-shadow: ${shadow_high};
+}
+.quick-title { font-size: ${text_title}px; font-weight: 600; margin-bottom: 2px; }
+.quick-settings button { min-height: 28px; padding: 4px 10px; }
+/* Toggle tiles: the glyph in a round badge, the name, and On or Off under it. */
+.quick-settings .quick-toggle {
+  min-height: 44px; padding: 5px 8px; background: $overlay; border-color: transparent;
+  border-radius: ${control_radius}px; transition: all ${motion_emphasized};
+}
+.quick-settings .quick-toggle:hover { border-color: alpha($muted, ${border_strong_opacity}); }
+.quick-settings .quick-toggle:checked { background: alpha($accent1, 0.16); border-color: alpha($accent1, 0.45); }
+.quick-tile-icon {
+  font-size: 16px; border-radius: ${round_radius}px;
+  background: alpha($muted, ${hover_opacity}); color: $fg; transition: ${transition};
+}
+.quick-toggle:checked .quick-tile-icon { background: $accent1; color: $bg; }
+.quick-tile-name { color: $fg; font-size: ${text_small}px; font-weight: 600; }
+.quick-tile-state { color: $muted; font-size: ${text_caption}px; }
+.quick-toggle:checked .quick-tile-state { color: $accent1; }
+/* Sliders: icon, slider and the level in percent. */
+/* Inset by the tile's border and padding so each icon sits under the badges' centre. */
+.quick-slider-row { min-height: 32px; margin-left: 9px; }
+.quick-slider-icon { color: $fg; }
+.quick-value { color: $muted; font-size: ${text_small}px; font-feature-settings: "tnum"; }
+.quick-settings scale { min-height: 22px; padding: 0; }
+.quick-settings scale slider { margin: -4px; min-width: 14px; min-height: 14px; }
+/* Shortcuts along the bottom: a glyph with its name under it. */
+.quick-utilities { margin-top: 4px; padding-top: 10px; border-top: ${border_width}px solid alpha($muted, ${divider_opacity}); }
+.quick-settings .quick-utility {
+  min-height: 0; padding: 6px 4px; background: transparent; border-color: transparent; box-shadow: none;
+  border-radius: ${control_radius}px; transition: ${transition};
+}
+.quick-settings .quick-utility:hover { background: alpha($muted, ${hover_opacity}); }
+.quick-utility-icon { font-size: 16px; color: $fg; }
+.quick-utility-name { color: $muted; font-size: ${text_caption}px; }
+.quick-utility:hover .quick-utility-name { color: $fg; }
+.muted { color: $muted; font-size: ${text_small}px; }

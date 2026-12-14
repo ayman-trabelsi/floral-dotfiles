@@ -1,0 +1,6 @@
+[Unit]
+Description=Low-battery warning and suspend
+
+[Service]
+Type=oneshot
+ExecStart=%h/.config/hypr/scripts/battery_watch.sh

@@ -1,0 +1,1101 @@
+#!/usr/bin/env python3
+"""
+theme-switch — Unified theme switcher for Hyprland.
+
+Switches wallpaper, kitty colors, waybar style, shared desktop design,
+and Hyprland border colors all at once.
+
+Usage:
+    theme-switch <name>       Apply a theme by name
+    theme-switch --list       List all available themes
+    theme-switch --random     Apply a random theme
+    theme-switch --menu       Theme gallery (rofi/wofi/fzf without a desktop)
+    theme-switch --restore    Re-apply the last used theme
+    theme-switch --current    Show the current theme name
+    theme-switch --sync-wallpaper   Only write hyprpaper.conf for the current theme (login)
+    theme-switch <name> --no-transition   Switch without the cross-fade and card
+"""
+
+import argparse
+import json
+import os
+import random
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+# ─── Paths ───────────────────────────────────────────────
+THEMES_DIR = Path.home() / ".config" / "themes"
+CURRENT_FILE = THEMES_DIR / ".current"
+KITTY_THEME = Path.home() / ".config" / "kitty" / "current-theme.conf"
+WAYBAR_STYLE = Path.home() / ".config" / "waybar" / "style.css"
+TRANSITION = THEMES_DIR / "theme-transition"
+HYPRPAPER_CONF = Path.home() / ".config" / "hypr" / "hyprpaper.conf"
+NWG_DRAWER_CSS = Path.home() / ".config" / "nwg-drawer" / "drawer.css"
+ROFI_DIR = Path.home() / ".config" / "rofi"
+NWG_DOCK_CSS = Path.home() / ".config" / "nwg-dock-hyprland" / "style.css"
+SWAYNC_CSS = Path.home() / ".config" / "swaync" / "style.css"
+GTK3_CSS = Path.home() / ".config" / "gtk-3.0" / "gtk.css"
+GTK4_CSS = Path.home() / ".config" / "gtk-4.0" / "gtk.css"
+
+# ─── Color codes for terminal output ────────────────────
+class C:
+    RESET  = "\033[0m"
+    BOLD   = "\033[1m"
+    DIM    = "\033[2m"
+    GREEN  = "\033[38;5;114m"
+    BLUE   = "\033[38;5;111m"
+    PURPLE = "\033[38;5;141m"
+    YELLOW = "\033[38;5;222m"
+    RED    = "\033[38;5;210m"
+    CYAN   = "\033[38;5;117m"
+    GREY   = "\033[38;5;245m"
+
+
+def run(cmd, check=True, capture=True, timeout=15):
+    """Run a shell command; a missing daemon must not hang the switch (timeout=None waits)."""
+    try:
+        result = subprocess.run(
+            cmd, shell=True, check=check,
+            capture_output=True, text=True, timeout=timeout
+        )
+        return result.stdout.strip() if capture else None
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        return None
+
+
+def get_available_themes():
+    """Return sorted list of theme directory names."""
+    if not THEMES_DIR.exists():
+        return []
+    return sorted([
+        d.name for d in THEMES_DIR.iterdir()
+        if d.is_dir() and (d / "theme.json").exists()
+    ])
+
+
+def get_current_theme():
+    """Read the current theme name from .current file."""
+    if CURRENT_FILE.exists():
+        return CURRENT_FILE.read_text().strip()
+    return None
+
+
+def get_theme_meta(name):
+    """Load theme.json metadata."""
+    meta_file = THEMES_DIR / name / "theme.json"
+    if meta_file.exists():
+        with open(meta_file) as f:
+            meta = json.load(f)
+        if meta.get("adaptive"):
+            # The accent of a wallpaper-made palette is whatever it was made from last.
+            meta["accent"] = get_palette(THEMES_DIR / name).get("accent1", meta.get("accent", "#ffffff"))
+        return meta
+    return {"name": name, "mode": "dark", "accent": "#ffffff"}
+
+
+ADAPTIVE = "adaptive"
+
+
+def adaptive_module():
+    """design/adaptive.py, which builds the Adaptive theme's palette from a wallpaper."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("floral_adaptive", THEMES_DIR.parent / "design/adaptive.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def repaint_adaptive(theme_dir):
+    """Rebuild the Adaptive palette from the wallpaper this theme is about to show."""
+    wallpaper, _ = chosen_wallpaper(theme_dir)
+    try:
+        colors = adaptive_module().write(THEMES_DIR.parent, str(wallpaper) if wallpaper else "")
+        print(f"  {C.GREEN}✓{C.RESET}  Palette taken from {wallpaper.name if wallpaper else 'a neutral default'}"
+              f" (accent {colors['accent1']})")
+    except Exception as exc:
+        print(f"  {C.YELLOW}⚠{C.RESET}  Adaptive palette kept as it was: {exc}")
+
+
+FITS = ("cover", "contain", "fill", "tile")
+APPEARANCE_PREFS = Path.home() / ".config" / "hypr" / "settings" / "appearance.json"
+WAYPAPER_CONF = Path.home() / ".config" / "waypaper" / "config.ini"
+
+
+def theme_wallpaper(theme_dir):
+    """The theme's own wallpaper: a personal one in the theme folder wins over the shipped one."""
+    candidates = [theme_dir / f"wallpaper.{ext}" for ext in ["png", "jpg", "jpeg", "webp"]]
+    candidates += [THEMES_DIR.parent / "wallpapers" / f"{theme_dir.name}.{ext}" for ext in ["png", "jpg", "jpeg", "webp"]]
+    return next((c for c in candidates if c.exists()), None)
+
+
+def chosen_wallpaper(theme_dir):
+    """(path, fit) this theme shows: the one picked in Settings or Waypaper while it was
+    active (hypr/settings/appearance.json), else the theme's own. Path is None if neither exists."""
+    try:
+        prefs = json.loads(APPEARANCE_PREFS.read_text())
+    except (OSError, ValueError):
+        prefs = {}
+    if isinstance(prefs, dict) and prefs.get("theme") == theme_dir.name:
+        fit = prefs.get("fit") if prefs.get("fit") in FITS else "cover"
+        saved = str(prefs.get("wallpaper") or "")
+        if saved and Path(saved).expanduser().is_file():
+            return Path(saved).expanduser().resolve(), fit
+    wallpaper = theme_wallpaper(theme_dir)
+    if not wallpaper and theme_dir.name == ADAPTIVE:
+        # Adaptive has no picture of its own: it keeps the one on screen and takes its colors.
+        current = adaptive_module().current_wallpaper(THEMES_DIR.parent)
+        wallpaper = Path(current) if current else None
+    return (wallpaper.resolve() if wallpaper else None), "cover"
+
+
+def write_wallpaper_config(wp_path, fit):
+    """Point hyprpaper.conf (read when hyprpaper starts) and Waypaper at this wallpaper."""
+    # A blank monitor matches all outputs, including displays connected later.
+    hyprpaper_content = f"""# Managed by theme-switch — do not edit manually
+wallpaper {{
+    monitor =
+    path = {wp_path}
+    fit_mode = {fit}
+}}
+
+splash = false
+ipc = true
+"""
+    if not HYPRPAPER_CONF.is_file() or HYPRPAPER_CONF.read_text() != hyprpaper_content:
+        HYPRPAPER_CONF.parent.mkdir(parents=True, exist_ok=True)
+        temporary = HYPRPAPER_CONF.with_name(HYPRPAPER_CONF.name + ".new")
+        temporary.write_text(hyprpaper_content)
+        temporary.replace(HYPRPAPER_CONF)
+    # Waypaper keeps its own "current wallpaper"; a stale one would come back on `waypaper --restore`.
+    if WAYPAPER_CONF.is_file():
+        import configparser
+        ini = configparser.ConfigParser(interpolation=None)
+        ini.optionxform = str
+        try:
+            ini.read(WAYPAPER_CONF)
+        except configparser.Error:
+            return
+        if ini.has_section("Settings") and ini["Settings"].get("wallpaper") != wp_path:
+            ini["Settings"]["wallpaper"] = wp_path
+            ini["Settings"]["fill"] = {"cover": "fill", "contain": "fit", "fill": "stretch", "tile": "tile"}[fit]
+            with open(WAYPAPER_CONF, "w") as stream:
+                ini.write(stream, space_around_delimiters=False)
+
+
+def sync_wallpaper():
+    """Write the current theme's wallpaper into hyprpaper.conf without touching the screen.
+
+    hyprpaper.service runs this before it starts (systemd/user/hyprpaper.service.d), so the
+    first picture on screen at login is already the right one."""
+    current = get_current_theme()
+    theme_dir = THEMES_DIR / current if current else None
+    if not theme_dir or not theme_dir.is_dir():
+        return
+    wallpaper, fit = chosen_wallpaper(theme_dir)
+    if wallpaper:
+        write_wallpaper_config(str(wallpaper), fit)
+
+
+def set_wallpaper(theme_dir):
+    """Show the theme's wallpaper (or the one saved for it) once, via hyprpaper IPC."""
+    wallpaper, fit = chosen_wallpaper(theme_dir)
+
+    if not wallpaper:
+        print(f"  {C.YELLOW}⚠{C.RESET}  No wallpaper found, skipping")
+        return False
+
+    wp_path = str(wallpaper)
+    write_wallpaper_config(wp_path, fit)
+
+    # Ensure hyprpaper is running via systemd if possible, fallback to direct spawn
+    if run("systemctl --user is-active hyprpaper", capture=True, check=False) != "active" and not run("pgrep -x hyprpaper", capture=True, check=False):
+        run("systemctl --user start hyprpaper", check=False)
+        if not run("pgrep -x hyprpaper", capture=True, check=False):
+            subprocess.Popen(["hyprpaper"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        import time
+        time.sleep(0.5)
+
+    # Live-switch via hyprctl hyprpaper
+    monitors_output = run("hyprctl monitors -j", capture=True)
+    applied = False
+    if monitors_output:
+        try:
+            monitors = json.loads(monitors_output)
+            for mon in monitors:
+                mon_name = mon.get("name", "")
+                if mon_name:
+                    run(f"hyprctl hyprpaper wallpaper '{mon_name},{wp_path},{fit}'", check=False)
+                    applied = True
+        except json.JSONDecodeError:
+            pass
+
+    if not applied:
+        run(f"hyprctl hyprpaper wallpaper ',{wp_path},{fit}'", check=False)
+
+    print(f"  {C.GREEN}✓{C.RESET}  Wallpaper set")
+    return True
+
+
+def set_kitty_colors(theme_dir):
+    """Apply kitty terminal colors via config update and live reload."""
+    kitty_conf = theme_dir / "kitty.conf"
+    if not kitty_conf.exists():
+        print(f"  {C.YELLOW}⚠{C.RESET}  No kitty.conf found, skipping")
+        return False
+
+    # Copy to kitty config location for persistence
+    shutil.copy2(kitty_conf, KITTY_THEME)
+
+    # If kitty is running, signal it to reload config (picks up current-theme.conf)
+    if run("pgrep -x kitty", capture=True, check=False):
+        run("killall -SIGUSR1 kitty", check=False)
+
+    print(f"  {C.GREEN}✓{C.RESET}  Kitty colors applied")
+    return True
+
+
+def get_palette(theme_dir):
+    """Load colors.conf into a dict."""
+    colors_file = theme_dir / "colors.conf"
+    palette = {
+        "bg": "#1a1b26", "fg": "#c0caf5", "surface": "#24283b",
+        "overlay": "#414868", "muted": "#565f89", "accent1": "#7aa2f7",
+        "accent2": "#bb9af7", "accent3": "#7dcfff", "accent4": "#9ece6a",
+        "warn": "#e0af68", "error": "#f7768e",
+    }
+    if colors_file.exists():
+        for line in colors_file.read_text().splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                palette[k.strip()] = v.strip()
+    return palette
+
+
+def hex_to_rgb(hex_str):
+    """Convert #rrggbb to (r, g, b) tuple."""
+    hex_str = hex_str.lstrip("#")
+    if len(hex_str) == 6:
+        return tuple(int(hex_str[i:i+2], 16) for i in (0, 2, 4))
+    return (30, 30, 46)
+
+
+def hex_to_rgba(hex_str, alpha):
+    """Convert #rrggbb to rgba(r, g, b, alpha)."""
+    r, g, b = hex_to_rgb(hex_str)
+    return f"rgba({r}, {g}, {b}, {alpha})"
+
+
+def set_launchers(theme_dir, meta):
+    """Style nwg-drawer and rofi according to the active theme."""
+    palette = get_palette(theme_dir)
+    display_name = meta.get("name", "Theme")
+    r_acc1, g_acc1, b_acc1 = hex_to_rgb(palette["accent1"])
+    r_acc2, g_acc2, b_acc2 = hex_to_rgb(palette["accent2"])
+    r_acc3, g_acc3, b_acc3 = hex_to_rgb(palette["accent3"])
+    r_surf, g_surf, b_surf = hex_to_rgb(palette["surface"])
+    r_fg, g_fg, b_fg = hex_to_rgb(palette["fg"])
+
+    # 1. nwg-drawer stylesheet
+    r_bg, g_bg, b_bg = hex_to_rgb(palette["bg"])
+    drawer_css = f"""/* nwg-drawer — {display_name} (generated by theme-switch) */
+* {{
+    font-family: "Noto Sans", "CaskaydiaCove Nerd Font Propo", sans-serif;
+    transition: all 0.15s ease;
+}}
+
+/* Translucent glass panel; Hyprland blurs the nwg-drawer layer behind it */
+window {{
+    background-color: rgba({r_bg}, {g_bg}, {b_bg}, 0.94);
+    color: {palette["fg"]};
+    border: 1px solid rgba({r_acc1}, {g_acc1}, {b_acc1}, 0.25);
+    border-radius: 22px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+}}
+
+scrolledwindow, viewport {{ background: transparent; border: none; }}
+
+/* Search: a pill, accent ring on focus */
+entry {{
+    background: rgba({r_surf}, {g_surf}, {b_surf}, 0.85);
+    color: {palette["fg"]};
+    border: 1px solid rgba({r_fg}, {g_fg}, {b_fg}, 0.08);
+    border-radius: 999px;
+    padding: 10px 20px;
+    margin: 28px 0 12px 0;
+    min-height: 26px;
+    font-size: 15px;
+    box-shadow: none;
+}}
+entry:focus {{
+    border-color: {palette["accent1"]};
+    box-shadow: 0 0 0 3px rgba({r_acc1}, {g_acc1}, {b_acc1}, 0.2);
+}}
+entry image {{ color: {palette["muted"]}; }}
+
+/* App tiles: borderless; hover lifts, keyboard focus gets the accent */
+button {{
+    background: transparent;
+    background-image: none;
+    border: 1px solid transparent;
+    border-radius: 16px;
+    box-shadow: none;
+    color: {palette["fg"]};
+    padding: 12px 6px;
+    margin: 4px;
+}}
+button image {{ margin-bottom: 8px; -gtk-icon-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); }}
+button:hover {{
+    background: rgba({r_surf}, {g_surf}, {b_surf}, 0.9);
+    border-color: rgba({r_fg}, {g_fg}, {b_fg}, 0.06);
+}}
+button:focus {{
+    background: rgba({r_acc1}, {g_acc1}, {b_acc1}, 0.16);
+    border-color: rgba({r_acc1}, {g_acc1}, {b_acc1}, 0.55);
+    outline: none;
+}}
+button label {{ font-size: 12px; font-weight: 500; color: rgba({r_fg}, {g_fg}, {b_fg}, 0.85); }}
+button:hover label, button:focus label {{ color: {palette["fg"]}; }}
+
+scrollbar {{ background: transparent; border: none; }}
+scrollbar slider {{ background: rgba({r_fg}, {g_fg}, {b_fg}, 0.15); border-radius: 6px; min-width: 4px; }}
+scrollbar slider:hover {{ background: {palette["accent1"]}; }}
+
+/* Pinned apps: a quiet shelf above the grid */
+#pinned-box {{
+    background: rgba({r_surf}, {g_surf}, {b_surf}, 0.45);
+    border: none;
+    border-radius: 18px;
+    padding: 6px;
+    margin: 4px 24px 12px 24px;
+}}
+#files-box {{
+    background: rgba({r_surf}, {g_surf}, {b_surf}, 0.45);
+    border-radius: 18px;
+    padding: 8px;
+}}
+
+#category-button, #categories-box button {{
+    border-radius: 999px;
+    padding: 4px 14px;
+    margin: 0 3px;
+    color: {palette["muted"]};
+}}
+#categories-box button:checked, #categories-box button:active {{
+    background: {palette["accent1"]};
+    color: {palette["bg"]};
+}}
+
+#math-label {{ font-size: 16px; font-weight: 700; color: {palette["accent3"]}; }}
+#status-label {{ font-size: 11px; color: {palette["muted"]}; margin: 6px 0 10px 0; }}
+
+#power-box {{ margin: 12px 28px; }}
+#power-box button {{
+    padding: 8px 16px;
+    border-radius: 12px;
+    background: rgba({r_surf}, {g_surf}, {b_surf}, 0.85);
+    color: {palette["muted"]};
+}}
+#power-box button:hover {{ color: {palette["accent1"]}; border-color: {palette["accent1"]}; }}
+"""
+    NWG_DRAWER_CSS.parent.mkdir(parents=True, exist_ok=True)
+    NWG_DRAWER_CSS.write_text(drawer_css)
+
+    # Restart nwg-drawer resident instance so the new CSS is picked up immediately
+    if run("systemctl --user is-active nwg-drawer", capture=True, check=False) == "active":
+        run("systemctl --user restart nwg-drawer", check=False)
+    elif run("pgrep -f nwg-drawer", capture=True, check=False):
+        run("pkill -f nwg-drawer", check=False)
+        subprocess.Popen(
+            [str(Path.home() / ".config/hypr/scripts/launch-drawer.py")],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True
+        )
+
+    # 2. Rofi colors.rasi
+    ROFI_DIR.mkdir(parents=True, exist_ok=True)
+    rofi_colors = f"""/* Auto-generated by theme-switch */
+* {{
+    bg:             {palette["bg"]};
+    bg-trans:       {hex_to_rgba(palette["bg"], 0.92)};
+    surface:        {palette["surface"]};
+    surface-trans:  {hex_to_rgba(palette["surface"], 0.75)};
+    fg:             {palette["fg"]};
+    muted:          {palette["muted"]};
+    accent:         {palette["accent1"]};
+    accent-alt:     {palette["accent2"]};
+    border-color:   {palette["accent1"]};
+    urgent:         {palette["error"]};
+}}
+"""
+    (ROFI_DIR / "colors.rasi").write_text(rofi_colors)
+
+    # 4. nwg-dock-hyprland style.css
+    dock_css = f"""/* Auto-generated by theme-switch for nwg-dock-hyprland — {display_name} */
+* {{
+    border: none;
+    font-family: "Noto Sans", "CaskaydiaCove Nerd Font Propo", sans-serif;
+    font-weight: 600;
+    font-size: 13px;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}}
+
+window {{
+    background: transparent;
+    background-color: transparent;
+    padding: 0;
+}}
+
+#box {{
+    background: {hex_to_rgba(palette["bg"], 0.88)};
+    background-color: {hex_to_rgba(palette["bg"], 0.88)};
+    border-radius: 12px;
+    border: 1px solid rgba({r_acc1}, {g_acc1}, {b_acc1}, 0.25);
+    padding: 3px 6px;
+    margin: 4px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}}
+
+button {{
+    background: transparent;
+    background-color: transparent;
+    border: none;
+    border-radius: 8px;
+    padding: 3px 8px;
+    margin: 2px 2px;
+    color: {palette["muted"]};
+    transition: all 0.18s ease;
+}}
+
+button:hover {{
+    background: rgba({r_acc1}, {g_acc1}, {b_acc1}, 0.2);
+    background-color: rgba({r_acc1}, {g_acc1}, {b_acc1}, 0.2);
+    color: {palette["fg"]};
+}}
+
+button:active {{
+    background: {palette["accent1"]};
+    background-color: {palette["accent1"]};
+    color: {palette["bg"]};
+    font-weight: 700;
+}}
+
+button:focus {{
+    outline: none;
+}}
+"""
+    NWG_DOCK_CSS.parent.mkdir(parents=True, exist_ok=True)
+    NWG_DOCK_CSS.write_text(dock_css)
+
+    # Shared design reloads the dock after the final stylesheet is generated.
+    if not (THEMES_DIR.parent / "design/apply.py").exists():
+        # Refresh the managed persistent dock, or an existing manually launched dock.
+        if run("systemctl --user is-active nwg-dock.service", capture=True, check=False) == "active":
+            run("systemctl --user restart nwg-dock.service", check=False)
+        elif run("pgrep -f nwg-dock-hyprland", capture=True, check=False):
+            run("pkill -f nwg-dock-hyprland", check=False)
+            subprocess.Popen(
+                [sys.executable, str(Path.home() / ".config/nwg-dock-hyprland/launch.py")],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True
+            )
+
+    # 5. swaync style.css — Simple & Minimal Notification Center
+    r_bg, g_bg, b_bg = hex_to_rgb(palette["bg"])
+    r_surf, g_surf, b_surf = hex_to_rgb(palette["surface"])
+    r_err, g_err, b_err = hex_to_rgb(palette["error"])
+    swaync_css = f"""/* Auto-generated by theme-switch for swaync — {display_name} */
+* {{
+  font-family: "Noto Sans", "CaskaydiaCove Nerd Font Propo", sans-serif;
+  font-size: 13px;
+  transition: all 0.15s ease;
+}}
+
+/* ─── Panel ─── */
+.control-center {{
+  background: rgba({r_bg}, {g_bg}, {b_bg}, 0.99);
+  border: 1px solid rgba({r_acc1}, {g_acc1}, {b_acc1}, 0.45);
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  padding: 14px;
+  color: {palette["fg"]};
+}}
+.control-center-list, .control-center-list-placeholder {{ background: transparent; }}
+.control-center-list-placeholder {{ color: {palette["muted"]}; font-size: 15px; opacity: 0.9; }}
+.control-center-list-placeholder image {{ opacity: 0; -gtk-icon-size: 0; }}
+
+/* ─── Header ─── */
+.widget-title {{ margin: 2px 4px 10px 4px; font-size: 16px; font-weight: 700; color: {palette["fg"]}; }}
+.widget-title > button {{
+  background: rgba({r_acc1}, {g_acc1}, {b_acc1}, 0.15);
+  color: {palette["fg"]};
+  border: 1px solid rgba({r_acc1}, {g_acc1}, {b_acc1}, 0.25);
+  border-radius: 8px;
+  padding: 4px 12px;
+  font-size: 12px;
+}}
+.widget-title > button:hover {{ background: {palette["accent1"]}; color: {palette["bg"]}; }}
+
+/* ─── Quick toggles ─── */
+.widget-buttons-grid {{
+  background: rgba({r_surf}, {g_surf}, {b_surf}, 0.6);
+  border: 1px solid rgba({r_fg}, {g_fg}, {b_fg}, 0.10);
+  border-radius: 12px;
+  padding: 6px;
+  margin: 0 4px 8px 4px;
+}}
+.widget-buttons-grid flowboxchild button {{
+  background: rgba({r_fg}, {g_fg}, {b_fg}, 0.04);
+  color: {palette["fg"]};
+  border: 1px solid rgba({r_fg}, {g_fg}, {b_fg}, 0.14);
+  border-radius: 10px;
+  min-height: 40px;
+  margin: 3px;
+  padding: 0 6px;
+  font-size: 13px;  /* buttons carry "icon  Name" labels */
+  font-family: "CaskaydiaCove Nerd Font Propo";
+}}
+.widget-buttons-grid flowboxchild button:hover {{
+  background: rgba({r_fg}, {g_fg}, {b_fg}, 0.08);
+  border-color: rgba({r_acc1}, {g_acc1}, {b_acc1}, 0.6);
+}}
+.widget-buttons-grid flowboxchild button:checked {{
+  background: rgba({r_acc1}, {g_acc1}, {b_acc1}, 0.18);
+  border-color: {palette["accent1"]};
+  color: {palette["accent1"]};
+}}
+
+/* ─── Sliders ─── */
+.widget-volume, .widget-backlight {{
+  background: rgba({r_surf}, {g_surf}, {b_surf}, 0.6);
+  border: 1px solid rgba({r_fg}, {g_fg}, {b_fg}, 0.10);
+  border-radius: 12px;
+  padding: 4px 12px;
+  margin: 0 4px 6px 4px;
+}}
+.widget-volume > box > label, .widget-backlight > label {{ font-size: 18px; color: {palette["accent1"]}; min-width: 28px; }}
+scale trough {{ background: {palette["overlay"]}; border-radius: 6px; min-height: 6px; }}
+scale highlight {{ background: {palette["accent1"]}; border-radius: 6px; }}
+scale slider {{ background: {palette["fg"]}; border-radius: 50%; min-width: 14px; min-height: 14px; }}
+
+/* ─── Media ─── */
+.widget-mpris {{ margin: 0 4px 8px 4px; }}
+.widget-mpris-player {{
+  background: rgba({r_surf}, {g_surf}, {b_surf}, 0.6);
+  border-radius: 12px;
+  padding: 10px;
+}}
+.widget-mpris-title {{ font-weight: 700; font-size: 14px; color: {palette["fg"]}; }}
+.widget-mpris-subtitle {{ font-size: 12px; color: {palette["muted"]}; }}
+.widget-mpris button {{ background: transparent; color: {palette["fg"]}; border: none; border-radius: 8px; }}
+.widget-mpris button:hover {{ background: {palette["overlay"]}; }}
+
+/* ─── Do Not Disturb ─── */
+.widget-dnd {{
+  background: rgba({r_surf}, {g_surf}, {b_surf}, 0.6);
+  border: 1px solid rgba({r_fg}, {g_fg}, {b_fg}, 0.10);
+  border-radius: 12px;
+  margin: 0 4px 10px 4px;
+  padding: 6px 12px;
+  font-size: 13px;
+}}
+.widget-dnd > switch {{ border-radius: 12px; background: {palette["overlay"]}; }}
+.widget-dnd > switch:checked {{ background: {palette["accent1"]}; }}
+.widget-dnd > switch slider {{ background: {palette["fg"]}; border-radius: 12px; }}
+
+/* ─── Notification cards (popups and panel) ─── */
+.notification-row, .notification-row:focus, .notification-row:hover,
+.notification-background {{ background: transparent; outline: none; box-shadow: none; }}
+.notification-row {{ margin: 3px 0; }}
+.notification-row .notification-background {{ padding: 3px 4px; }}
+/* keyboard focus: accent border on the card instead of the default grey block */
+.notification-group:focus {{ background: transparent; }}
+.notification-group:focus .notification {{ border-color: {palette["accent1"]}; }}
+.notification {{
+  background: rgba({r_surf}, {g_surf}, {b_surf}, 0.95);
+  border: 1px solid rgba({r_fg}, {g_fg}, {b_fg}, 0.12);
+  border-radius: 12px;
+  padding: 10px 12px;
+  color: {palette["fg"]};
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}}
+.notification:hover {{ border-color: rgba({r_acc1}, {g_acc1}, {b_acc1}, 0.45); }}
+.notification.critical {{
+  background: rgba({r_err}, {g_err}, {b_err}, 0.14);
+  border: 1px solid rgba({r_err}, {g_err}, {b_err}, 0.6);
+  border-left: 4px solid {palette["error"]};
+}}
+.notification.critical .summary {{ color: {palette["error"]}; }}
+.notification-default-action, .notification-action {{ background: transparent; border: none; border-radius: 12px; }}
+.notification-action {{ background: rgba({r_acc1}, {g_acc1}, {b_acc1}, 0.12); margin: 6px 4px 0 4px; }}
+.notification-action:hover {{ background: rgba({r_acc1}, {g_acc1}, {b_acc1}, 0.3); }}
+.app-icon {{ -gtk-icon-size: 32px; margin-right: 10px; }}
+.image {{ border-radius: 8px; margin-right: 10px; }}
+.app-name {{ font-size: 11px; color: {palette["muted"]}; text-transform: uppercase; letter-spacing: 1px; }}
+.summary {{ font-weight: 700; font-size: 14px; color: {palette["accent1"]}; }}
+.time {{ font-size: 11px; color: {palette["muted"]}; margin-right: 22px; }}
+.body {{ font-size: 13px; color: rgba({r_fg}, {g_fg}, {b_fg}, 0.78); margin-top: 3px; }}
+
+/* Grouped notifications */
+.notification-group {{ margin: 0; }}
+.notification-group-headers {{ margin: 4px 8px; color: {palette["fg"]}; font-weight: 700; }}
+.notification-group-icon {{ color: {palette["accent1"]}; }}
+.notification-group-collapse-button, .notification-group-close-all-button {{
+  background: rgba({r_surf}, {g_surf}, {b_surf}, 0.9); border: none; border-radius: 8px; color: {palette["fg"]};
+}}
+
+/* Close button */
+.close-button {{ background: transparent; color: {palette["muted"]}; border-radius: 50%; padding: 2px; margin: 6px; }}
+.close-button:hover {{ background: {palette["error"]}; color: {palette["bg"]}; }}
+"""
+    swaync_css += '\n/* Shared panel rhythm and readable controls */\n.control-center { padding: 16px; border-radius: 18px; }\n.widget-title { margin: 6px 6px 12px; font-size: 17px; }\n.widget-title > button { min-height: 28px; padding: 4px 12px; }\n.widget-buttons-grid { margin: 0 4px 10px; padding: 5px; }\n.widget-buttons-grid flowboxchild button {\n  min-height: 44px; padding: 0 10px; margin: 4px;\n  font-family: "Noto Sans", "CaskaydiaCove Nerd Font Propo", sans-serif;\n  font-weight: 600;\n}\n.widget-volume, .widget-backlight { padding: 8px 12px; margin-bottom: 8px; }\n.widget-volume > box > label, .widget-backlight > label {\n  font-family: "CaskaydiaCove Nerd Font Propo";\n}\n.widget-dnd { padding: 8px 12px; margin-top: 2px; margin-bottom: 18px; }\n.notification { padding: 12px 14px; }\n.app-name { font-size: 12px; text-transform: none; letter-spacing: 0; }\n.body { margin-top: 5px; }\n.close-button { min-width: 24px; min-height: 24px; }\n.notification-action { min-height: 30px; }\n.control-center-list-placeholder { font-size: 14px; }\n'
+    swaync_css += '\n.widget-dnd > switch slider { min-width: 20px; min-height: 20px; padding: 0; border: none; }\n'
+    SWAYNC_CSS.parent.mkdir(parents=True, exist_ok=True)
+    SWAYNC_CSS.write_text(swaync_css)
+    run("swaync-client -R && swaync-client -rs", check=False)
+
+    print(f"  {C.GREEN}✓{C.RESET}  App selectors & dock themed (nwg-drawer, rofi, nwg-dock, swaync)")
+    return True
+
+
+def set_gtk_theme(theme_dir, meta):
+    """Generate GTK 3.0 and GTK 4.0 / Libadwaita color scheme so all apps adopt the theme."""
+    palette = get_palette(theme_dir)
+    mode = meta.get("mode", "dark")
+    color_scheme = "prefer-dark" if mode == "dark" else "default"
+
+    gtk_css = f"""/* Auto-generated by theme-switch for {meta.get('name', 'Custom Theme')} */
+@define-color accent_color {palette['accent1']};
+@define-color accent_bg_color {palette['accent1']};
+@define-color accent_fg_color {palette['bg']};
+
+@define-color window_bg_color {palette['bg']};
+@define-color window_fg_color {palette['fg']};
+
+@define-color view_bg_color {palette['surface']};
+@define-color view_fg_color {palette['fg']};
+
+@define-color headerbar_bg_color {palette['surface']};
+@define-color headerbar_fg_color {palette['fg']};
+@define-color headerbar_border_color {palette['overlay']};
+@define-color headerbar_backdrop_color {palette['bg']};
+
+@define-color card_bg_color {palette['surface']};
+@define-color card_fg_color {palette['fg']};
+
+@define-color popover_bg_color {palette['overlay']};
+@define-color popover_fg_color {palette['fg']};
+
+@define-color dialog_bg_color {palette['surface']};
+@define-color dialog_fg_color {palette['fg']};
+
+@define-color sidebar_bg_color {palette['surface']};
+@define-color sidebar_fg_color {palette['fg']};
+@define-color sidebar_backdrop_color {palette['bg']};
+
+@define-color destructive_color {palette['error']};
+@define-color destructive_bg_color {palette['error']};
+@define-color destructive_fg_color #ffffff;
+
+@define-color success_color {palette.get('accent4', '#9ece6a')};
+@define-color success_bg_color {palette.get('accent4', '#9ece6a')};
+@define-color success_fg_color #ffffff;
+
+@define-color warning_color {palette['warn']};
+@define-color warning_bg_color {palette['warn']};
+@define-color warning_fg_color #ffffff;
+
+@define-color error_color {palette['error']};
+@define-color error_bg_color {palette['error']};
+@define-color error_fg_color #ffffff;
+
+/* Standard GTK 3 color variables */
+@define-color theme_base_color {palette['surface']};
+@define-color theme_text_color {palette['fg']};
+@define-color theme_bg_color {palette['bg']};
+@define-color theme_fg_color {palette['fg']};
+@define-color theme_selected_bg_color {palette['accent1']};
+@define-color theme_selected_fg_color {palette['bg']};
+@define-color borders {palette['overlay']};
+"""
+    GTK3_CSS.parent.mkdir(parents=True, exist_ok=True)
+    GTK4_CSS.parent.mkdir(parents=True, exist_ok=True)
+    GTK3_CSS.write_text(gtk_css)
+    GTK4_CSS.write_text(gtk_css)
+
+    # Notify running GTK applications through gsettings
+    run(f"gsettings set org.gnome.desktop.interface color-scheme '{color_scheme}'", check=False)
+    # Toggle through the other variant so running apps reload, then land on the one matching the theme mode
+    gtk_theme = "adw-gtk3-dark" if mode == "dark" else "adw-gtk3"
+    other = "adw-gtk3" if mode == "dark" else "adw-gtk3-dark"
+    run(f"gsettings set org.gnome.desktop.interface gtk-theme '{other}'", check=False)
+    run(f"gsettings set org.gnome.desktop.interface gtk-theme '{gtk_theme}'", check=False)
+    for ini in (GTK3_CSS.parent / "settings.ini", GTK4_CSS.parent / "settings.ini"):
+        if ini.exists():
+            txt = re.sub(r"(?m)^gtk-theme-name=.*$", f"gtk-theme-name={gtk_theme}", ini.read_text())
+            txt = re.sub(r"(?m)^gtk-application-prefer-dark-theme=.*$",
+                         f"gtk-application-prefer-dark-theme={1 if mode == 'dark' else 0}", txt)
+            ini.write_text(txt)
+
+    print(f"  {C.GREEN}✓{C.RESET}  All GTK 3 & GTK 4 apps themed (Nautilus, Loupe, file pickers, text editors)")
+    return True
+
+
+def animations_enabled():
+    """False when Hyprland animations are off (battery saver or personal choice)."""
+    out = run("hyprctl getoption animations:enabled -j", capture=True, check=False, timeout=3)
+    try:
+        return bool(json.loads(out).get("int", 1)) if out else True
+    except (json.JSONDecodeError, AttributeError):
+        return True
+
+
+def take_snapshots():
+    """Capture every monitor with grim; returns the folder theme-transition reads, or None."""
+    if not shutil.which("grim"):
+        return None
+    monitors_output = run("hyprctl monitors -j", capture=True, check=False, timeout=3)
+    try:
+        monitors = json.loads(monitors_output or "[]")
+    except json.JSONDecodeError:
+        return None
+    runtime = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}")
+    folder = runtime / f"floral-theme-switch-{os.getpid()}"
+    try:
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    except OSError:
+        return None
+    jobs, entries = [], []
+    for mon in monitors:
+        name = mon.get("name", "")
+        if not name or mon.get("disabled"):
+            continue
+        # PPM skips PNG compression: capturing a 4K screen takes a few milliseconds.
+        path = folder / f"{re.sub(r'[^A-Za-z0-9_-]', '_', name)}.ppm"
+        jobs.append(subprocess.Popen(["grim", "-t", "ppm", "-o", name, str(path)],
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        entries.append({"name": name, "x": mon.get("x", 0), "y": mon.get("y", 0), "path": str(path)})
+    ok = []
+    for job, entry in zip(jobs, entries):
+        try:
+            if job.wait(timeout=3) == 0 and Path(entry["path"]).exists():
+                ok.append(entry)
+        except subprocess.TimeoutExpired:
+            job.kill()
+    if not ok:
+        shutil.rmtree(folder, ignore_errors=True)
+        return None
+    (folder / "monitors.json").write_text(json.dumps(ok))
+    return folder
+
+
+def start_transition(name):
+    """Cover the screen with a snapshot and show the theme card; returns a handle or None.
+
+    Everything theme-switch changes afterwards happens under the snapshot, which
+    finish_transition() cross-fades away. Without grim, a Wayland session or with
+    animations off, only the card is shown.
+    """
+    if not (os.environ.get("WAYLAND_DISPLAY") and os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")):
+        return None
+    if not TRANSITION.exists():
+        return None
+    cmd = [sys.executable, str(TRANSITION), "--theme", name]
+    snapshots = take_snapshots() if animations_enabled() else None
+    if snapshots:
+        cmd += ["--snapshots", str(snapshots)]
+    try:
+        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, text=True, start_new_session=True)
+    except OSError:
+        if snapshots:
+            shutil.rmtree(snapshots, ignore_errors=True)
+        return None
+    # Wait until the veil is on screen, so no change is visible before the fade.
+    import selectors
+    with selectors.DefaultSelector() as sel:
+        sel.register(proc.stdout, selectors.EVENT_READ)
+        if sel.select(timeout=2.0):
+            line = proc.stdout.readline().strip()
+            if line != "ready":
+                if snapshots:
+                    shutil.rmtree(snapshots, ignore_errors=True)
+                return None
+    return proc
+
+
+def finish_transition(proc):
+    """Tell theme-transition the new theme is live; it fades on its own and exits."""
+    if proc is None:
+        return
+    try:
+        proc.stdin.write("done\n")
+        proc.stdin.flush()
+        proc.stdin.close()
+    except (BrokenPipeError, OSError, ValueError):
+        pass
+
+
+def apply_theme(name, transition=True):
+    """Apply a complete theme; with transition, cross-fade to it and show a card."""
+    themes = get_available_themes()
+    if name not in themes:
+        print(f"{C.RED}✗{C.RESET} Theme '{name}' not found.")
+        print(f"  Available: {', '.join(themes)}")
+        sys.exit(1)
+
+    theme_dir = THEMES_DIR / name
+    meta = get_theme_meta(name)
+    display_name = meta.get("name", name)
+    mode = meta.get("mode", "dark")
+
+    print()
+    print(f"  {C.BOLD}{C.PURPLE}◆{C.RESET} {C.BOLD}Applying theme:{C.RESET} {C.CYAN}{display_name}{C.RESET} {C.DIM}({mode}){C.RESET}")
+    print(f"  {C.DIM}{'─' * 42}{C.RESET}")
+
+    if name == ADAPTIVE:
+        repaint_adaptive(theme_dir)  # before the card, so it shows the new palette
+    veil = start_transition(name) if transition else None
+    try:
+        apply_theme_parts(name, theme_dir, meta)
+    finally:
+        finish_transition(veil)
+
+    print(f"  {C.DIM}{'─' * 42}{C.RESET}")
+    print(f"  {C.BOLD}{C.GREEN}✓{C.RESET} {C.BOLD}Theme '{display_name}' applied successfully!{C.RESET}")
+    print()
+
+
+def apply_theme_parts(name, theme_dir, meta):
+    """Every change a theme makes, in order; runs under the transition veil."""
+    set_wallpaper(theme_dir)
+    set_kitty_colors(theme_dir)
+    # Save current theme first: apply.py and osd-server read it.
+    # Window borders come from design/apply.py (apply_shared_design below).
+    CURRENT_FILE.write_text(name)
+    set_launchers(theme_dir, meta)
+    set_gtk_theme(theme_dir, meta)
+    # Reapply native settings for this theme after restoring its base palette.
+    settings_backend = Path.home() / ".config/hypr/settings/native.py"
+    if settings_backend.exists():
+        try:
+            import runpy
+            sys.path.insert(0, str(settings_backend.parent))
+            runpy.run_path(str(settings_backend))["restore_appearance"](name)
+        except Exception as exc:
+            print(f"  Settings preferences: {exc}")
+        finally:
+            sys.path.pop(0)
+
+    set_bar_layout(meta)
+    set_widgets(meta)
+
+    # apply.py restarts osd-server with the new colors. A reload signal on top of that
+    # reached the fresh process before it could handle one and killed it.
+    apply_shared_design()
+
+
+def set_bar_layout(meta):
+    """A theme made with the theme maker can bring its top bar layout; others leave the bar alone."""
+    layout = meta.get("bar_layout")
+    if not isinstance(layout, str):
+        return
+    try:
+        sys.path.insert(0, str(THEMES_DIR.parent / "desktop"))
+        import bar
+        if layout in bar.LAYOUTS:
+            bar.set_choice(THEMES_DIR.parent, layout=layout)
+            print(f"  {C.GREEN}✓{C.RESET}  Top bar: {bar.LAYOUTS[layout]['label']}")
+    except Exception as exc:
+        print(f"  Top bar layout skipped: {exc}")
+    finally:
+        sys.path.pop(0)
+
+
+def set_widgets(meta):
+    """A theme can say which desktop widgets show; others leave your widgets alone."""
+    chosen = meta.get("widgets")
+    if not isinstance(chosen, dict):
+        return
+    try:
+        sys.path.insert(0, str(THEMES_DIR.parent / "hypr/widgets"))
+        import widget_state
+        for name in widget_state.NAMES:
+            if isinstance(chosen.get(name), bool):
+                widget_state.change(THEMES_DIR.parent, name, on=chosen[name])
+        widget_state.tell("--reload")
+    except Exception as exc:
+        print(f"  Desktop widgets skipped: {exc}")
+    finally:
+        sys.path.pop(0)
+
+
+def apply_shared_design():
+    """Reapply common components after theme generation and saved preferences."""
+    script = THEMES_DIR.parent / 'design/apply.py'
+    if script.exists():
+        subprocess.run([sys.executable, str(script)], check=True)
+
+
+def list_themes():
+    """List all available themes."""
+    themes = get_available_themes()
+    current = get_current_theme()
+
+    print()
+    print(f"  {C.BOLD}{C.PURPLE}◆{C.RESET} {C.BOLD}Available Themes{C.RESET}")
+    print(f"  {C.DIM}{'─' * 42}{C.RESET}")
+
+    for name in themes:
+        meta = get_theme_meta(name)
+        display_name = meta.get("name", name)
+        mode = meta.get("mode", "dark")
+
+        is_current = name == current
+        marker = f"{C.GREEN}✓{C.RESET}" if is_current else " "
+        name_color = C.CYAN if is_current else C.RESET
+
+        print(f"  {marker} {name_color}{display_name:<25}{C.RESET} {C.DIM}{mode:<6}{C.RESET} {C.GREY}{name}{C.RESET}")
+
+    print(f"  {C.DIM}{'─' * 42}{C.RESET}")
+    print(f"  {C.DIM}{len(themes)} themes available{C.RESET}")
+    print()
+
+
+def random_theme(transition=True):
+    """Apply a random theme."""
+    themes = get_available_themes()
+    current = get_current_theme()
+    candidates = [t for t in themes if t != current] or themes
+    if not candidates:
+        print(f"{C.RED}✗{C.RESET} No themes found in {THEMES_DIR}")
+        sys.exit(1)
+    apply_theme(random.choice(candidates), transition)
+
+
+def menu_picker(transition=True):
+    """Interactive theme picker: the theme gallery on the desktop, else rofi/wofi/fzf."""
+    gallery = Path.home() / ".config/hypr/gallery/gallery.py"
+    if gallery.is_file() and os.environ.get("WAYLAND_DISPLAY") and os.environ.get("FLORAL_NO_GALLERY") != "1":
+        python = "/usr/bin/python" if Path("/usr/bin/python").exists() else sys.executable
+        if subprocess.run([python, "-c", "import gi; gi.require_version('Gtk', '3.0')"],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+            os.execv(python, [python, str(gallery), "themes"])
+    themes = get_available_themes()
+    current = get_current_theme()
+
+    if not themes:
+        print(f"{C.RED}✗{C.RESET} No themes found")
+        sys.exit(1)
+
+    for launcher in ["rofi", "wofi", "fzf"]:
+        if not shutil.which(launcher):
+            continue
+
+        entries = {}
+        for name in themes:
+            display_name = get_theme_meta(name).get("name", name)
+            icon = "✓ " if name == current else "  "
+            entries[f"{icon}{display_name}"] = name
+
+        if launcher == "rofi":
+            cmd = [launcher, "-dmenu", "-i", "-p", "  Theme"]
+        elif launcher == "wofi":
+            cmd = [launcher, "--dmenu", "-p", "Theme"]
+        else:
+            cmd = [launcher, "--prompt=Theme > "]
+
+        # The list goes in on stdin, so a theme name with quotes or $ cannot break the
+        # command, and the pick is matched exactly ("Dark" no longer matches "Dark Floral").
+        result = subprocess.run(cmd, input="\n".join(entries) + "\n", stdout=subprocess.PIPE, text=True)
+        selected = result.stdout.rstrip("\n")
+        if result.returncode == 0 and selected:
+            for entry, name in entries.items():
+                if entry == selected:
+                    # Let the menu's own fade-out finish so it isn't in the snapshot.
+                    if transition:
+                        import time
+                        time.sleep(0.2)
+                    apply_theme(name, transition)
+                    return
+            print(f"{C.YELLOW}⚠{C.RESET}  Could not match selection: {selected}")
+        return
+
+    print(f"{C.RED}✗{C.RESET} No menu launcher found (rofi, wofi, or fzf required)")
+    sys.exit(1)
+
+
+def restore_theme():
+    """Re-apply the last used theme."""
+    current = get_current_theme()
+    if not current:
+        print(f"{C.YELLOW}⚠{C.RESET}  No previous theme set. Use: theme-switch <name>")
+        sys.exit(0)
+    # Login: nothing to cross-fade from, and no card over a fresh session.
+    apply_theme(current, transition=False)
+
+
+def show_current():
+    """Show the current theme name."""
+    current = get_current_theme()
+    if current:
+        meta = get_theme_meta(current)
+        print(f"{meta.get('name', current)} ({current})")
+    else:
+        print("No theme set")
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Unified theme switcher for Hyprland",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  theme-switch arch-linux      Apply the Arch Linux theme
+  theme-switch --list          Show all available themes
+  theme-switch --random        Apply a random theme
+  theme-switch --menu          Open the theme gallery (rofi/wofi/fzf in a plain terminal)
+  theme-switch --restore       Re-apply the last used theme
+        """
+    )
+
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("name", nargs="?", help="Theme name to apply")
+    group.add_argument("-l", "--list", action="store_true", help="List available themes")
+    group.add_argument("-r", "--random", action="store_true", help="Apply a random theme")
+    group.add_argument("-m", "--menu", action="store_true", help="Interactive menu picker")
+    group.add_argument("--restore", action="store_true", help="Re-apply last theme")
+    group.add_argument("--current", action="store_true", help="Show current theme")
+    group.add_argument("--sync-wallpaper", action="store_true",
+                       help="Write the current theme's wallpaper to hyprpaper.conf (no IPC)")
+    parser.add_argument("--no-transition", dest="transition", action="store_false",
+                        help="Switch instantly, without the cross-fade and theme card")
+
+    args = parser.parse_args()
+
+    if args.list:
+        list_themes()
+    elif args.random:
+        random_theme(args.transition)
+    elif args.menu:
+        menu_picker(args.transition)
+    elif args.restore:
+        restore_theme()
+    elif args.current:
+        show_current()
+    elif args.sync_wallpaper:
+        sync_wallpaper()
+    elif args.name:
+        apply_theme(args.name, args.transition)
+    else:
+        parser.print_help()
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

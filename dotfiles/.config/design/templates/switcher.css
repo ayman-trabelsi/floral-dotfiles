@@ -1,0 +1,28 @@
+/* Alt+Tab switcher (hypr/switcher): a strip of window cards, most recent first. */
+window#floral-switcher { background: transparent; }
+.switcher-panel {
+  background: alpha($bg, $panel_opacity); color: $fg;
+  border: ${border_width}px solid alpha($muted, ${border_opacity});
+  border-radius: ${panel_radius}px; padding: 16px 16px 10px; margin: 24px;
+  box-shadow: ${shadow_high};
+}
+.switcher-strip { padding: 4px; }
+.switcher-card {
+  padding: 8px; border-radius: ${panel_radius}px; background: transparent;
+  border: ${focus_width}px solid transparent; opacity: 0.8; transition: ${transition};
+}
+.switcher-card:hover { background: alpha($muted, ${hover_opacity}); opacity: 1; }
+.switcher-card.selected { background: $surface; border-color: $accent1; opacity: 1; }
+.switcher-preview {
+  background: $surface; border-radius: ${control_radius}px;
+  border: ${border_width}px solid alpha($muted, ${divider_opacity}); padding: 6px;
+}
+.switcher-card.selected .switcher-preview { background: $overlay; }
+.switcher-name { color: $fg; font-size: ${font_size}px; font-weight: 600; }
+.switcher-title { color: $muted; font-size: ${text_caption}px; }
+.switcher-workspace {
+  color: $muted; background: $overlay; font-size: ${text_caption}px;
+  border-radius: ${small_radius}px; padding: 0 6px;
+}
+.switcher-card.selected .switcher-workspace { color: $fg; }
+.switcher-hint { color: $muted; font-size: ${text_caption}px; margin-top: 10px; }

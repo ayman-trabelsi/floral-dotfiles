@@ -1,0 +1,10 @@
+[Unit]
+Description=Floral calendar column
+Requires=swaync.service
+After=swaync.service
+PartOf=swaync.service graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/python @HOME@/.config/swaync/calendar_pane.py
+Restart=on-failure
+RestartSec=2

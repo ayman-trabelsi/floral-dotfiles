@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Block personal data and secrets from entering the repository.
+# Scans the whole index, so it also works in CI on a fresh checkout.
+# Extra private words (real name, hostname, nicknames): one per line in .private-words (never tracked).
+set -uo pipefail
+cd "$(git rev-parse --show-toplevel)" || exit 1
+fail=0
+hit() { echo "privacy: $1" >&2; fail=1; }
+scan() { # $1 = label, rest = git grep args
+  local label=$1; shift
+  local out
+  out=$(git grep --cached -nI "$@" -- . ':!.githooks/' 2>/dev/null) && hit "$label"$'\n'"$out"
+}
+
+scan 'private key' -E -e '-----BEGIN [A-Z ]*PRIVATE KEY-----'
+scan 'API token' -P -e '\b(gh[pousr]_[A-Za-z0-9]{36}|github_pat_\w{40,}|sk-(ant-)?[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}|glpat-[A-Za-z0-9_-]{20})'
+scan 'home path (use ~ or @HOME@)' -P -e '/home/(?!user\b)[a-z_][a-z0-9_-]*'
+scan 'email address' -P -e '\b[\w.+-]+@(?!example\.|users\.noreply\.github\.com\b|github\.com\b|localhost\b)[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[a-z]{2,}\b'
+
+words=()
+user=${USER:-}  # unset in some containers; nounset must not abort the check
+[[ -z ${CI:-} && ${#user} -ge 4 ]] && words+=("$user")
+name=$(getent passwd "${USER:-}" 2>/dev/null | cut -d: -f5 | cut -d, -f1)
+[[ -z ${CI:-} && ${#name} -ge 4 ]] && words+=("$name")
+[[ -f .private-words ]] && while IFS= read -r w; do [[ ${#w} -ge 3 ]] && words+=("$w"); done < .private-words
+# The repository's own address (owner/name from origin) is public, so it may appear.
+repo=$(git remote get-url origin 2>/dev/null | sed -E 's#\.git$##; s#^.*[:/]([^/:]+/[^/:]+)$#\1#')
+for w in "${words[@]}"; do
+  out=$(git grep --cached -nI -i -w -F -e "$w" -- . ':!.githooks/' 2>/dev/null |
+        { if [[ -n $repo ]]; then sed "s#$repo##Ig"; else cat; fi; } | grep -iwF -e "$w")
+  [[ -n $out ]] && hit "private word '$w'"$'\n'"$out"
+done
+
+bad=$(git ls-files --cached | grep -iE '\.(env|pem|key|p12|kdbx)$|(^|/)id_(rsa|dsa|ecdsa|ed25519)$|(^|/)\.private-words$')
+[[ -n $bad ]] && hit "secret-like file"$'\n'"$bad"
+# Images are personal by default; shareable art goes in dotfiles/.config/wallpapers/ or docs/screenshots/ only.
+img=$(git ls-files --cached | grep -iE '\.(png|jpe?g|gif|webp|bmp|ico|avif)$' | grep -vE '^(dotfiles/\.config/wallpapers|docs/screenshots)/')
+[[ -n $img ]] && hit "image outside wallpapers/ or docs/screenshots/"$'\n'"$img"
+
+if [[ -z ${CI:-} ]]; then
+  author=$(git var GIT_AUTHOR_IDENT | grep -oP '<\K[^>]*')
+  [[ $author =~ (@example\.invalid|noreply\.github\.com)$ ]] ||
+    hit "author email '$author' would be published; run: git config user.email maintainer@example.invalid"
+fi
+
+(( fail )) && echo 'privacy: commit blocked. Fix the above or add false positives to the patterns.' >&2
+exit $fail

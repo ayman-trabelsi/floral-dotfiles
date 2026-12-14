@@ -1,0 +1,20 @@
+[Unit]
+Description=playerctld: tracks the most recently active media player
+PartOf=graphical-session.target
+After=graphical-session.target
+# Give up after 5 failed starts in 2 minutes instead of retrying forever.
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+Type=dbus
+BusName=org.mpris.MediaPlayer2.playerctld
+# A playerctld started outside this unit (by "playerctld daemon" or an old autostart) holds
+# the D-Bus name and makes every start fail with "playerctld is already running".
+ExecStartPre=-/usr/bin/pkill -u %u -x playerctld
+ExecStart=/usr/bin/playerctld
+Restart=on-failure
+RestartSec=2s
+
+[Install]
+WantedBy=graphical-session.target

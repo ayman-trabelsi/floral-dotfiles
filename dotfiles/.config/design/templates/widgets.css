@@ -1,0 +1,83 @@
+/* Desktop widgets (hypr/widgets): a clock, the weather, the song playing, system rings
+   and a quote or note on the wallpaper. They carry a soft shadow instead of a panel so the wallpaper shows. */
+@define-color accent $accent1;
+@define-color track alpha($fg, 0.14);
+window { background: transparent; }
+.widget {
+  color: $fg;
+  font-family: "$font";
+  padding: 12px;
+  border-radius: ${panel_radius}px;
+  border: ${border_width}px solid transparent;
+  transition: ${transition};
+}
+.widget-time {
+  font-size: ${widget_time_size}px;
+  font-weight: 700;
+  font-feature-settings: "tnum";
+  text-shadow: 0 2px 12px alpha($bg, 0.55);
+}
+.widget-greeting {
+  font-size: ${text_title}px;
+  font-weight: 500;
+  color: $accent1;
+  margin-left: 4px;
+  text-shadow: 0 1px 8px alpha($bg, 0.6);
+}
+.widget-date {
+  font-size: ${widget_date_size}px;
+  font-weight: 500;
+  color: alpha($fg, 0.85);
+  text-shadow: 0 1px 8px alpha($bg, 0.6);
+}
+.widget-system, .widget-note, .widget-music, .widget-weather {
+  background: alpha($bg, 0.55);
+  border-radius: ${panel_radius}px;
+}
+.widget-music { padding: 12px 16px 12px 12px; box-shadow: ${shadow_mid}; }
+.widget-system { padding: 14px 16px 10px 16px; }
+.widget-cover { border-radius: ${tile_radius}px; }
+.widget-song { font-size: ${text_title}px; font-weight: 600; }
+.widget-artist { color: $muted; font-size: ${text_small}px; margin-bottom: 6px; }
+.widget-control {
+  font-family: "$icon_font"; font-size: 16px; color: $fg;
+  min-width: 28px; min-height: 28px; padding: 0;
+  border-radius: ${round_radius}px; transition: ${transition};
+}
+.widget-control:hover { background: alpha($fg, ${hover_opacity}); color: $accent1; }
+.widget-note { padding: 14px 18px; }
+.note-text { font-size: ${text_title}px; font-style: italic; }
+.note-mark { font-family: "$icon_font"; font-size: ${text_heading}px; color: $accent1; }
+.note-author { color: $muted; font-size: ${text_small}px; }
+.widget-weather { padding: 12px 18px 12px 14px; }
+.weather-icon {
+  font-family: "$icon_font";
+  font-size: ${widget_weather_icon}px;
+  color: $accent1;
+}
+.weather-temp {
+  font-size: ${widget_weather_temp}px;
+  font-weight: 700;
+  font-feature-settings: "tnum";
+}
+.weather-words { font-size: ${text_title}px; font-weight: 500; }
+.weather-detail { color: $muted; font-size: ${text_small}px; }
+/* Edit mode: every widget shows its edge so you can see what you are dragging. */
+.widget.editing { border: ${border_width}px dashed alpha($accent1, 0.8); }
+.widget-clock.editing { background: alpha($accent1, 0.06); }
+.widget-editbar {
+  background: alpha($bg, $panel_opacity);
+  border: ${border_width}px solid alpha($muted, $popup_border_opacity);
+  border-radius: ${capsule_radius}px;
+  box-shadow: ${shadow_high};
+  padding: 6px 6px 6px 16px;
+  color: $fg; font-family: "$font"; font-size: ${font_size}px;
+}
+.widget-edit-icon { font-family: "$icon_font"; font-size: 16px; color: $accent1; }
+.widget-editbar .key-hint {
+  background: $overlay; border-radius: ${small_radius}px; padding: 0 6px;
+  font-size: ${text_caption}px; font-weight: 600;
+}
+.widget-editbar button { border-radius: ${round_radius}px; padding: 4px 14px; }
+@keyframes widget-rise { from { opacity: 0; margin-top: 16px; } to { opacity: 1; margin-top: 0; } }
+$widget_rise

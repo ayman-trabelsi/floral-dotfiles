@@ -1,0 +1,27 @@
+# Arch packages Floral uses. install.sh installs [core] and [extras].
+# floral update reinstalls a missing [core] package (the desktop breaks without
+# it) but never an [extras] one, so an extra you removed stays removed.
+[core]
+git python python-gobject python-cairo gtk3 gtk-layer-shell grim libnotify jq psmisc
+hyprland hyprlock hypridle hyprpaper hyprshot hyprsunset hyprpicker uwsm
+waybar swaync rofi nwg-drawer nwg-dock-hyprland nwg-displays kitty
+cliphist wl-clipboard brightnessctl playerctl pipewire pipewire-pulse wireplumber
+networkmanager network-manager-applet bluez bluez-utils hyprpolkitagent
+gnome-keyring gcr-4 libsecret udisks2 udiskie gvfs tumbler pacman-contrib
+xdg-desktop-portal-hyprland xdg-desktop-portal-gtk xdg-user-dirs
+qt5ct qt6ct qt5-wayland qt6-wayland
+noto-fonts noto-fonts-emoji adwaita-cursors ttf-cascadia-code-nerd adw-gtk-theme papirus-icon-theme
+
+[extras]
+base-devel curl less desktop-file-utils libnewt sddm satty slurp thunar pavucontrol
+nm-connection-editor blueman fastfetch btop cava xpad tmux starship zoxide feh
+ttf-jetbrains-mono-nerd firefox
+seahorse gvfs-mtp ffmpegthumbnailer power-profiles-daemon wf-recorder fwupd reflector ufw
+rofi-calc rofi-emoji wtype libqalculate
+
+# Opt-in modules: installed only by `floral module enable NAME` (see desktop/modules.py).
+[printing]
+cups cups-pdf system-config-printer avahi
+
+[bluetooth-audio]
+libldac libfreeaptx liblc3

@@ -1,0 +1,34 @@
+/* Generated from ~/.config/design/design.json. */
+* { font-family: "$font", "$icon_font", sans-serif; }
+window { font-size: ${font_size}px; }
+window, dialog, headerbar, popover, menu, .card { border-radius: ${panel_radius}px; }
+button, entry, spinbutton, combobox button {
+  border-radius: ${control_radius}px;
+  border: ${border_width}px solid alpha($muted, ${border_opacity});
+  background-image: none;
+  background-color: $surface;
+  color: $fg;
+  box-shadow: none;
+  min-height: ${control_height}px;
+  transition: ${transition};
+}
+button { padding: 4px 12px; }
+entry { padding: 4px 12px; }
+button:hover { background-color: alpha($muted, ${hover_opacity}); border-color: alpha($muted, ${border_strong_opacity}); }
+button:checked, button:active, button.suggested-action {
+  background-color: $accent1; color: $bg; border-color: $accent1;
+}
+button:disabled { color: $muted; background-color: $surface; border-color: alpha($muted, ${border_opacity}); }
+button:focus, entry:focus { border-color: $accent1; }
+/* Keyboard focus: GTK 3 draws outlines only while navigating with the keyboard. */
+button:focus, entry:focus, switch:focus, scale:focus, row:focus { outline: ${focus_ring}; outline-offset: ${focus_offset}; }
+button.destructive-action { color: $fg; background-color: $error; }
+switch { background: $overlay; border: 1px solid alpha($muted, ${border_opacity}); border-radius: ${round_radius}px; }
+switch:checked { background: $accent1; border-color: $accent1; }
+switch slider { background: $fg; border: none; border-radius: ${round_radius}px; min-width: 20px; min-height: 20px; }
+scale trough, progressbar trough { background: $overlay; border-radius: ${round_radius}px; min-height: 6px; }
+scale highlight, progressbar progress { background: $accent1; border-radius: ${round_radius}px; }
+scale slider { background: $fg; border: none; box-shadow: none; min-width: 14px; min-height: 14px; border-radius: ${round_radius}px; }
+tooltip { background: $bg; color: $fg; border: 1px solid alpha($muted, ${border_opacity}); border-radius: ${capsule_radius}px; }
+selection { background: $accent1; color: $bg; }
+headerbar button.titlebutton { background: transparent; border: none; min-width: 24px; min-height: 24px; padding: 4px; }

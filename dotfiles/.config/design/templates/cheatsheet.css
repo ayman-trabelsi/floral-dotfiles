@@ -1,0 +1,54 @@
+/* Shortcuts overlay (Super + /): grouped cards with key caps. */
+#floral-cheatsheet { background: transparent; }
+.cheatsheet {
+  background: alpha($bg, $panel_opacity);
+  border: ${border_width}px solid alpha($muted, $popup_border_opacity);
+  border-radius: ${panel_radius}px;
+  box-shadow: ${shadow_high};
+  color: $fg;
+  font-family: "$font";
+}
+.cheat-header { padding: ${panel_padding}px ${panel_padding}px 10px ${panel_padding}px; }
+.cheat-title { font-size: ${text_title}px; font-weight: 700; }
+.cheat-count { color: $muted; font-size: ${text_small}px; }
+entry.cheat-search {
+  background: $surface; color: $fg; border: 1px solid alpha($muted, ${border_opacity});
+  border-radius: ${round_radius}px; min-height: ${control_height}px; padding: 0 12px; box-shadow: none;
+}
+entry.cheat-search:focus { border-color: alpha($accent1, 0.6); }
+.cheat-body { padding: 4px ${panel_padding}px ${panel_padding}px ${panel_padding}px; }
+.cheat-card {
+  background: $surface;
+  border: 1px solid alpha($muted, ${border_opacity});
+  border-radius: ${panel_radius}px;
+  padding: 10px 12px 6px 12px;
+}
+.cheat-group { color: $muted; font-size: ${text_small}px; font-weight: 600; margin-bottom: 6px; }
+.cheat-row { padding: 4px 0; border-top: 1px solid alpha($muted, ${divider_opacity}); }
+.cheat-row label { font-size: ${text_small}px; }
+.cap {
+  background: $overlay; color: $fg;
+  border: 1px solid alpha($muted, ${border_opacity});
+  border-bottom-width: 2px;
+  border-radius: ${small_radius}px;
+  padding: 0 6px; min-width: 12px;
+  font-size: ${text_caption}px; font-weight: 600;
+}
+.cap-plus { color: $muted; font-size: ${text_caption}px; }
+.cheat-empty { color: $muted; font-size: ${font_size}px; padding: 48px; }
+.cheat-footer { border-top: 1px solid alpha($muted, ${divider_opacity}); padding: 8px ${panel_padding}px; }
+.cheatsheet .key-hint {
+  background: $overlay; color: $fg; font-size: ${text_caption}px;
+  border-radius: ${small_radius}px; padding: 2px 6px;
+}
+.cheatsheet .key-action { color: $muted; font-size: ${text_caption}px; margin-right: 10px; }
+
+/* Columns rise in one after another when it opens. */
+@keyframes cheat-rise {
+  from { opacity: 0; margin-top: 10px; margin-bottom: -10px; }
+  to { opacity: 1; margin-top: 0; margin-bottom: 0; }
+}
+.cheat-card.rise-0 { animation: cheat-rise ${motion_slow}ms ${transition_easing} both; }
+.cheat-card.rise-1 { animation: cheat-rise ${motion_slow}ms ${transition_easing} ${motion_step_2}ms both; }
+.cheat-card.rise-2 { animation: cheat-rise ${motion_slow}ms ${transition_easing} ${motion_step_4}ms both; }
+.cheat-card.rise-3 { animation: cheat-rise ${motion_slow}ms ${transition_easing} ${motion_step_5}ms both; }

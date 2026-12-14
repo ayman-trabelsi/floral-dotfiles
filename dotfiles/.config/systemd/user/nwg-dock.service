@@ -1,0 +1,16 @@
+[Unit]
+Description=Auto-hiding Floral application dock
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionEnvironment=HYPRLAND_INSTANCE_SIGNATURE
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python %h/.config/nwg-dock-hyprland/launch.py
+Restart=on-failure
+RestartSec=2
+# Apps launched from the dock live in this cgroup; restarting the dock (on theme switch) must not kill them.
+KillMode=process
+
+[Install]
+WantedBy=graphical-session.target

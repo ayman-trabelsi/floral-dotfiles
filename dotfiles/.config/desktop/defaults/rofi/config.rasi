@@ -1,0 +1,79 @@
+configuration {
+    modi:                       "drun,run,filebrowser";
+    show-icons:                 true;
+    display-drun:               "Apps";
+    display-run:                "Run";
+    display-filebrowser:        "Files";
+    drun-display-format:        "{name}";
+    font:                       "Noto Sans 11";
+}
+
+@import "colors.rasi"
+
+window {
+    width:                      650px;
+    border:                     2px solid;
+    border-color:               @border-color;
+    background-color:           @bg-trans;
+    padding:                    18px;
+}
+
+mainbox {
+    spacing:                    12px;
+    background-color:           transparent;
+    children:                   [ "inputbar", "listview" ];
+}
+
+inputbar {
+    spacing:                    10px;
+    padding:                    10px 16px;
+    background-color:           @surface-trans;
+    text-color:                 @fg;
+    children:                   [ "prompt", "entry" ];
+}
+
+prompt {
+    text-color:                 @accent;
+    font:                       "Noto Sans Bold 11";
+}
+
+entry {
+    placeholder:                "Search...";
+    placeholder-color:          @muted;
+    text-color:                 @fg;
+}
+
+listview {
+    columns:                    1;
+    lines:                      8;
+    cycle:                      true;
+    scrollbar:                  false;
+    spacing:                    6px;
+    background-color:           transparent;
+}
+
+element {
+    spacing:                    12px;
+    padding:                    8px 12px;
+    background-color:           transparent;
+    text-color:                 @fg;
+}
+
+element selected.normal {
+    background-color:           @surface;
+    text-color:                 #ffffff;
+}
+
+element-icon {
+    size:                       28px;
+    background-color:           transparent;
+}
+
+element-text {
+    vertical-align:             0.5;
+    background-color:           transparent;
+    text-color:                 inherit;
+}
+
+/* Shared desktop design */
+@import "@HOME@/.config/design/rofi.rasi"

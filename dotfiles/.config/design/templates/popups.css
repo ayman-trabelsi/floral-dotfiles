@@ -1,0 +1,27 @@
+/* Shared typography, insets and soft edges for transient GTK surfaces. */
+tooltip, tooltip.background {
+  background: $bg; color: $fg;
+  border: ${border_width}px solid alpha($muted, $popup_border_opacity);
+  border-radius: ${panel_radius}px;
+  padding: ${popup_padding_y}px ${popup_padding_x}px;
+  font-family: "$font", "$icon_font", sans-serif;
+  font-size: ${font_size}px; font-weight: 400;
+  box-shadow: none;
+}
+tooltip label { color: $fg; font-size: ${font_size}px; font-weight: 400; padding: 0; margin: 0; }
+menu, popover.background {
+  background: $bg; color: $fg;
+  border: ${border_width}px solid alpha($muted, $popup_border_opacity);
+  border-radius: ${panel_radius}px;
+  padding: ${popup_spacing}px;
+  font-family: "$font", "$icon_font", sans-serif;
+  font-size: ${font_size}px; font-weight: 400;
+}
+menuitem, popover modelbutton {
+  padding: ${popup_padding_y}px ${popup_padding_x}px;
+  min-height: 16px; border-radius: ${control_radius}px;
+  color: $fg; font-size: ${font_size}px; font-weight: 400;
+}
+menuitem:hover, popover modelbutton:hover { background: $overlay; color: $fg; }
+menuitem:disabled { color: $muted; }
+menu separator { background: alpha($muted, $popup_border_opacity); min-height: 1px; margin: ${popup_spacing}px 0; }

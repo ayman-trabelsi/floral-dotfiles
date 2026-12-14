@@ -1,0 +1,13 @@
+[Unit]
+Description=Floral battery saver: lighter effects while on battery
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.config/hypr/scripts/power_mode.sh watch
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=graphical-session.target

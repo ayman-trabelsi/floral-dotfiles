@@ -1,0 +1,8 @@
+{
+  "name": "Adaptive",
+  "slug": "adaptive",
+  "mode": "dark",
+  "adaptive": true,
+  "accent": "#989ea4",
+  "description": "Dark theme whose colors come from your wallpaper and follow it when it changes."
+}

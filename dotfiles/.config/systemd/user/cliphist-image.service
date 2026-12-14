@@ -1,0 +1,12 @@
+[Unit]
+Description=Clipboard history: store copied images
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/wl-paste --type image --watch %h/.config/hypr/scripts/cliphist_store.sh
+Restart=on-failure
+RestartSec=2s
+[Install]
+WantedBy=graphical-session.target

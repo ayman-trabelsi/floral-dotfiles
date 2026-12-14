@@ -1,0 +1,816 @@
+#!/usr/bin/env python3
+"""Common entry point for Floral desktop controls."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+from defaults import seed_defaults
+from doctor import inspect_desktop
+import machine
+import modules
+import uninstall
+from maintenance import (Commands, MaintenanceError, Paths, SnapshotError, local_info, snapshot_backend, system_info,
+                         update_plan, run_update)
+from recovery import snapper_snapshots, snapshots, verify_bundle, recovery_instructions
+import re
+import shutil
+
+from floral_paths import CONFIG as ROOT, REPO  # ~/.config, and the clone (see floral_paths.py)
+# Keep in step with hypr/settings/catalog.py; older names still open their page.
+PAGES = ('Home', 'Wi-Fi & network', 'Bluetooth', 'Sound', 'Displays', 'Keyboard & mouse', 'Keys', 'Power & battery',
+         'Appearance', 'Top bar', 'Desktop widgets', 'Windows & workspaces', 'Notifications', 'Language & region', 'Apps & startup', 'Security',
+         'About & updates')
+LEGACY_PAGES = ('Connections', 'Desktop', 'Power & notifications')
+
+
+# `floral --help` lists the commands under these headings, in this order.
+HELP_GROUPS = (
+    ('Desktop', ('welcome', 'settings', 'menu', 'notify-test', 'login-theme', 'region', 'bar', 'motion', 'widgets', 'theme')),
+    ('Modes', ('power', 'gaming', 'night-light', 'text-size', 'profile')),
+    ('System', ('doctor', 'firewall', 'hibernate', 'module', 'notify')),
+    ('Updates and backups', ('update', 'changelog', 'recovery', 'prune', 'export', 'import')),
+    ('Setup', ('defaults', 'uninstall')),
+)
+
+
+def grouped_help(parser, commands):
+    """The top-level help: commands under headings, bold headings on a terminal."""
+    helps = {action.dest: action.help or '' for action in commands._choices_actions}
+    width = max(len(name) for name in commands.choices) + 2
+    color = sys.stdout.isatty() and not os.environ.get('NO_COLOR')
+    bold = (lambda text: f'\033[1m{text}\033[0m') if color else (lambda text: text)
+    lines = [f'Floral {version()}: {__doc__.strip()}', '',
+             'Usage: floral COMMAND [options]   (floral COMMAND --help shows the options)']
+    listed = set()
+    for heading, names in HELP_GROUPS:
+        lines += ['', bold(heading)]
+        for name in names:
+            if name in commands.choices:
+                lines.append(f'  {name:<{width}}{helps.get(name, "")}')
+                listed.add(name)
+    rest = [name for name in commands.choices if name not in listed]
+    if rest:
+        lines += ['', bold('More')] + [f'  {name:<{width}}{helps.get(name, "")}' for name in rest]
+    lines += ['', '  --version' + ' ' * (width - 9) + 'Show the Floral version', '']
+    return '\n'.join(lines)
+
+
+RUN = {}  # the parsed command, and whether you declined a question (no popup then)
+
+
+def confirm(question, default=False):
+    """Ask y/n; a no is a choice you just made, so it gets no failure popup."""
+    if input(question).strip().lower() in (('', 'y', 'yes') if default else ('y', 'yes')):
+        return True
+    RUN['declined'] = True
+    return False
+
+
+def version():
+    try:
+        return (REPO / 'VERSION').read_text().strip()
+    except OSError:
+        return 'unknown'
+
+
+def parse_version(text):
+    return tuple(int(n) for n in re.findall(r'\d+', text)[:3])
+
+
+def changelog(since=None):
+    """CHANGELOG.md sections newer than `since` (all sections when None)."""
+    try:
+        text = (REPO / 'CHANGELOG.md').read_text()
+    except OSError:
+        return ''
+    sections = re.split(r'^(?=## \d)', text, flags=re.M)[1:]
+    if since:
+        floor = parse_version(since)
+        sections = [s for s in sections if parse_version(s.split('\n', 1)[0]) > floor]
+    return ''.join(sections).strip()
+
+
+def login_theme_command(args):
+    import login_theme
+    if args.action == 'status':
+        print('Login screen:', login_theme.status())
+        return 0
+    steps = login_theme.install_steps() if args.action == 'install' else login_theme.remove_steps()
+    print('This runs, with sudo:\n  ' + '\n  '.join(steps))
+    if not args.yes and not confirm('Go ahead? [y/N] '):
+        return 1
+    for step in steps:
+        if subprocess.run(['bash', '-c', step]).returncode:
+            print('Stopped: that step failed.')
+            return 1
+    if args.action == 'install':
+        # Fill in your theme's colors and wallpaper now rather than at the next theme change.
+        subprocess.run([sys.executable, str(ROOT / 'design/apply.py'), '--no-reload'], stdout=subprocess.DEVNULL)
+        print('Login screen:', login_theme.status())
+        print('You will see it at the next login. Preview it with: sddm-greeter-qt6 --test-mode --theme',
+              login_theme.THEME)
+    else:
+        print('Removed. SDDM uses its default theme from the next login.')
+    return 0
+
+
+def settings(page=None):
+    args = ['/usr/bin/python', str(ROOT / 'hypr/settings/panel.py')]
+    if page:
+        args += ['--page', page]
+    os.execv(args[0], args)
+
+
+# Floral menu (Super+Alt+Space): (group, label, icon, action). Settings pages come first.
+def menu_actions():
+    try:
+        sys.path.insert(0, str(ROOT / 'hypr/settings'))
+        from catalog import PAGE_ICONS
+    except ImportError:
+        PAGE_ICONS = {}
+    settings_pages = [('Settings', name, PAGE_ICONS.get(name, 'emblem-system-symbolic'), ('settings', name))
+                      for name in PAGES]
+    items = [
+        ('Modes', 'Battery saver: auto', 'battery-good-symbolic', ('script', 'power_mode.sh', 'auto')),
+        ('Modes', 'Battery saver: always on', 'battery-caution-symbolic', ('script', 'power_mode.sh', 'on')),
+        ('Modes', 'Battery saver: off', 'battery-full-charged-symbolic', ('script', 'power_mode.sh', 'off')),
+        ('Modes', 'Gaming mode: on or off', 'input-gaming-symbolic', ('script', 'gaming_mode.sh', 'toggle')),
+        ('Modes', 'Night light: on or off', 'night-light-symbolic', ('script', 'night_light.sh', 'toggle')),
+        ('Text size', 'Text size: smaller (90%)', 'format-text-smaller-symbolic', ('text-size', 90)),
+        ('Text size', 'Text size: normal (100%)', 'font-x-generic-symbolic', ('text-size', 100)),
+        ('Text size', 'Text size: larger (115%)', 'format-text-larger-symbolic', ('text-size', 115)),
+        ('Text size', 'Text size: largest (130%)', 'format-text-larger-symbolic', ('text-size', 130)),
+        ('Tools', 'Search apps, files, emoji and sums', 'system-search-symbolic', ('script', 'launcher_tools.sh', 'search')),
+        ('Tools', 'Calculator', 'accessories-calculator-symbolic', ('script', 'launcher_tools.sh', 'calc')),
+        ('Tools', 'Emoji picker', 'face-smile-symbolic', ('script', 'launcher_tools.sh', 'emoji')),
+        ('Tools', 'Keybindings', 'preferences-desktop-keyboard-shortcuts-symbolic', ('script', 'keybinds_cheatsheet.sh')),
+        ('Tools', 'Screenshot of an area', 'applets-screenshooter-symbolic', ('script', 'screenshot.sh', 'area')),
+        ('Tools', 'Annotate an area', 'document-edit-symbolic', ('script', 'screenshot.sh', 'annotate')),
+        ('Tools', 'Screen recorder', 'media-record-symbolic', ('script', 'screen_record.sh')),
+        ('Tools', 'Projector or second screen: mirror or extend', 'video-display-symbolic', ('display',)),
+        ('Tools', 'Clean virtual displays', 'edit-clear-symbolic', ('script', 'cleanup_headless.sh', '--force')),
+        ('System', 'Desktop health check', 'emblem-ok-symbolic', ('doctor',)),
+        ('System', 'Update plan', 'software-update-available-symbolic', ('update',)),
+        ('System', 'Recovery points', 'document-revert-symbolic', ('recovery',)),
+        ('System', 'Power & session', 'system-shutdown-symbolic', ('script', 'wlogout.sh')),
+    ]
+    if shutil.which('prime-run'):
+        items.append(('Tools', 'Run an app on the NVIDIA GPU', 'video-display-symbolic', ('nvidia',)))
+    # Modes and tools first: Settings pages also have their own app.
+    order = ('Modes', 'Tools', 'System', 'Text size')
+    return sorted(items, key=lambda item: order.index(item[0])) + settings_pages
+
+
+def menu(choice=None):
+    """Run the action labelled choice; without one, open the overlay (rofi if it cannot start)."""
+    items = menu_actions()
+    actions = {label: action for _, label, _, action in items}
+    if choice is None:
+        overlay = ROOT / 'hypr/menu/menu.py'
+        if overlay.is_file() and subprocess.run(['/usr/bin/python3', str(overlay)]).returncode == 0:
+            return 0
+        result = subprocess.run(['rofi', '-dmenu', '-i', '-p', 'Desktop controls'],
+                                input='\n'.join(actions), capture_output=True, text=True)
+        if result.returncode:
+            return 0
+        choice = result.stdout.strip()
+    action = actions.get(choice)
+    if not action:
+        return 0
+    if action[0] == 'nvidia':
+        # rofi starts the chosen app through prime-run, which wakes the NVIDIA GPU for it only.
+        os.execvp('rofi', ['rofi', '-show', 'drun', '-run-command', 'prime-run {cmd}'])
+    if action[0] == 'display':
+        os.execv('/bin/bash', ['bash', str(ROOT / 'waybar/scripts/display-mode.sh'), 'menu'])
+    if action[0] == 'settings':
+        settings(action[1])
+    elif action[0] == 'text-size':
+        os.execv(sys.executable, [sys.executable, str(Path(__file__).resolve()), 'text-size', str(action[1])])
+    elif action[0] in ('doctor', 'update', 'recovery'):
+        os.execvp('kitty', ['kitty', '--hold', str(Path(__file__).resolve()), action[0]])
+    else:
+        path = str(ROOT / 'hypr/scripts' / action[1])
+        os.execv('/bin/bash', ['bash', path, *action[2:]])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--version', action='version', version='Floral ' + version())
+    commands = parser.add_subparsers(dest='command', metavar='COMMAND')
+    commands.add_parser('welcome', help='Show the welcome screen with the first keys to know')
+    commands.add_parser('settings', help='Open Floral Settings, on one page if you name it').add_argument(
+        'page', nargs='?', choices=PAGES + LEGACY_PAGES)
+    floral_menu = commands.add_parser('menu', help='Desktop controls (Super+Alt+Space)')
+    floral_menu.add_argument('--json', action='store_true', help='List the actions for the overlay')
+    floral_menu.add_argument('--run', metavar='LABEL', help='Run one action by its label')
+    commands.add_parser('defaults', help='Create missing personal config files only')
+    commands.add_parser('power', help='Battery saver: auto (on battery only), on, off or status').add_argument(
+        'mode', nargs='?', default='status', choices=('auto', 'on', 'off', 'status'))
+    commands.add_parser('gaming', help='Gaming mode: toggle (default), on, off or status').add_argument(
+        'mode', nargs='?', default='toggle', choices=('toggle', 'on', 'off', 'status'))
+    commands.add_parser('night-light', help='Night light: toggle (default), on, off, status or warmth K').add_argument(
+        'mode', nargs='*', default=['toggle'], metavar='toggle|on|off|status|warmth K')
+    bar_cmd = commands.add_parser('bar', help='Top bar: layout NAME, position top|bottom|left|right, gap, screen')
+    bar_cmd.add_argument('setting', nargs='?', choices=('layout', 'position', 'gap', 'screen'))
+    bar_cmd.add_argument('value', nargs='?')
+    motion_cmd = commands.add_parser('motion', help='Workspace switch slide|vertical|fade, window opening pop|slide|fade')
+    motion_cmd.add_argument('setting', nargs='?', choices=('workspaces', 'windows'))
+    motion_cmd.add_argument('value', nargs='?')
+    commands.add_parser('widgets', help='Desktop widgets: on|off, edit, or NAME on|off (clock, music, system, note)'
+                        ).add_argument('words', nargs='*', metavar='on|off|edit|NAME on|off')
+    commands.add_parser('theme', help='Your own themes: new (opens the maker), edit NAME, new NAME --wallpaper IMG, list, export, import, delete'
+                        ).add_argument('words', nargs=argparse.REMAINDER)
+    region_cmd = commands.add_parser('region', help='Keyboard, language, time zone and clock read from this Arch install')
+    region_cmd.add_argument('--apply', action='store_true', help='Use them: keyboard (if none chosen yet) and clock')
+    region_cmd.add_argument('--clock', choices=('auto', '12', '24'), help='Pick 12 or 24 hours, or follow the language')
+    region_cmd.add_argument('--json', action='store_true')
+    commands.add_parser('profile', help='Show or set the machine profile').add_argument(
+        'value', nargs='?', choices=('laptop', 'desktop', 'auto'))
+    module = commands.add_parser('module', help='List, enable or disable opt-in modules')
+    module.add_argument('action', nargs='?', default='list', choices=('list', 'enable', 'disable', 'auto'))
+    module.add_argument('name', nargs='?', choices=tuple(modules.MODULES))
+    module.add_argument('--yes', action='store_true', help='Install packages and enable services without asking')
+    remove = commands.add_parser('uninstall', help='Show how Floral would be removed; --apply removes it')
+    remove.add_argument('--apply', action='store_true', help='Disable units, move Floral aside and restore backups')
+    text = commands.add_parser('text-size', help='Show or set the text size for the whole desktop')
+    text.add_argument('percent', nargs='?', type=int, help='75 to 200; 100 is the default size')
+    commands.add_parser('changelog', help='Show release notes').add_argument(
+        '--since', metavar='VERSION', help='Only versions newer than this one')
+    wall = commands.add_parser('firewall', help='ufw firewall (deny incoming, allow outgoing): on, off or status')
+    wall.add_argument('action', nargs='?', default='status', choices=('on', 'off', 'status'))
+    wall.add_argument('--yes', action='store_true', help='Do not ask first')
+    sleep = commands.add_parser('hibernate', help='Suspend then hibernate on battery: on, off or status')
+    sleep.add_argument('action', nargs='?', default='status', choices=('on', 'off', 'status'))
+    sleep.add_argument('--yes', action='store_true', help='With on: do not ask first')
+    commands.add_parser('notify-test', help='Send test notifications and say which program shows them')
+    login = commands.add_parser('login-theme', help='Floral login screen (SDDM): install, remove or status')
+    login.add_argument('action', nargs='?', default='status', choices=('install', 'remove', 'status'))
+    login.add_argument('--yes', action='store_true', help='Do not ask first')
+    out = commands.add_parser('export', help='Save your personal settings to one file for another machine')
+    out.add_argument('file', nargs='?', help='Default: ~/floral-settings-DATE.tar.gz')
+    out.add_argument('--displays', action='store_true', help='Also carry monitor layouts (same screens only)')
+    into = commands.add_parser('import', help='Show what an export would change; --apply writes it')
+    into.add_argument('file')
+    into.add_argument('--apply', action='store_true', help='Write the files; changed ones are backed up first')
+    doctor = commands.add_parser('doctor', help='Desktop health check; --fix offers to run the suggested fixes')
+    doctor.add_argument('--json', action='store_true')
+    doctor.add_argument('--fix', action='store_true', help='Show the fix commands and run them after you confirm')
+    doctor.add_argument('--yes', action='store_true', help='With --fix: do not ask first')
+    update = commands.add_parser('update', help='Show an update plan; --apply performs the update')
+    update.add_argument('--apply', action='store_true', help='Create backups and run the full update')
+    update.add_argument('--json', action='store_true', help='Print the read-only plan as JSON')
+    which = update.add_mutually_exclusive_group()
+    which.add_argument('--snapshot', choices=('auto', 'timeshift', 'snapper', 'none'),
+                       help='System snapshot for this run (default: dark-floral/update.json, else auto)')
+    which.add_argument('--no-snapshot', dest='snapshot', action='store_const', const='none',
+                       help='Skip the system snapshot; configs, /boot and the package list are still saved')
+    prune = commands.add_parser('prune', help='Delete old Floral recovery points and their snapshots')
+    prune.add_argument('--keep', type=int, default=3, metavar='N', help='Recovery points to keep (default 3)')
+    prune.add_argument('--yes', action='store_true', help='Do not ask first')
+    recovery = commands.add_parser('recovery', help='Inspect recovery points; never performs a restore')
+    recovery.add_argument('--json', action='store_true')
+    selection = recovery.add_mutually_exclusive_group()
+    selection.add_argument('--show', metavar='ID', help='Verify and show recovery instructions')
+    selection.add_argument('--verify', metavar='ID', help='Verify archives and paired snapshot metadata')
+    commands.add_parser('notify', help='Popups when floral commands finish: on, off or status').add_argument(
+        'state', nargs='?', default='status', choices=('on', 'off', 'status'))
+    parser.format_help = lambda: grouped_help(parser, commands)
+    args = parser.parse_args()
+    if args.command is None:  # plain `floral`: the overview
+        parser.print_help()
+        return 0
+    RUN['args'] = args
+    if args.command == 'notify':
+        import notify
+        if args.state != 'status':
+            notify.set_on(args.state == 'on')
+        print('Popups when floral commands finish: ' + ('on' if notify.is_on() else 'off'))
+        return 0
+    if args.command == 'update':
+        if args.apply:
+            if args.json:
+                parser.error('--json is available only for the read-only update plan')
+            if os.geteuid() == 0:
+                parser.error('Run as your desktop user; privileged tools will ask through sudo')
+            before = version()
+            folder = update_with_retry(args.snapshot)
+            stage = json.loads((folder / 'manifest.json').read_text())['stage']
+            outcome = 'Update finished with warnings/skipped checks' if stage == 'complete_with_warnings' else 'Update finished'
+            print(f'{outcome}. Recovery point: {folder}')
+            print('Review health.json. Restart applications or log out/in when convenient.')
+            import prune
+            older = [p for p in prune.recovery_points(folder.parent) if p['ready']][3:]
+            if older:
+                print(f'{len(older)} older recovery point(s) and their snapshots are still kept; '
+                      'floral prune frees that space.')
+            notes = changelog(before) if version() != before else ''
+            if notes:
+                print(f'\nWhat changed since {before}:\n\n{notes}')
+            return 0
+        plan = update_plan(ROOT, snapshot=args.snapshot)
+        if args.json:
+            print(json.dumps(plan, indent=2))
+        else:
+            print('Update plan only; no fetch, backups or package changes have been started.')
+            for number, step in enumerate(plan['steps'], 1):
+                print(f'{number}. {step}')
+            for message in plan.get('warnings', []):
+                print('WARNING: ' + message)
+            for message in plan['blockers']:
+                print('BLOCKED: ' + message)
+            if not plan['blockers']:
+                print('Ready. To perform the update, run: floral update --apply')
+        return int(bool(plan['blockers']))
+    if args.command == 'recovery':
+        return show_recovery(args)
+    if args.command == 'prune':
+        return prune_command(args, parser)
+    if args.command == 'power':
+        os.execv('/bin/bash', ['bash', str(ROOT / 'hypr/scripts/power_mode.sh'), args.mode])
+    if args.command == 'gaming':
+        os.execv('/bin/bash', ['bash', str(ROOT / 'hypr/scripts/gaming_mode.sh'), args.mode])
+    if args.command == 'welcome':
+        os.execv('/usr/bin/python3', ['python3', str(ROOT / 'hypr/welcome/welcome.py')])
+    if args.command == 'night-light':
+        mode = list(args.mode)
+        if mode[0] == 'warmth':
+            mode[0] = 'temperature'
+        if mode[0] not in ('toggle', 'on', 'off', 'status', 'temperature') or len(mode) > 2:
+            parser.error('night-light takes toggle, on, off, status or warmth [2500-6000]')
+        os.execv('/bin/bash', ['bash', str(ROOT / 'hypr/scripts/night_light.sh'), *mode])
+    if args.command == 'bar':
+        os.execv(sys.executable, [sys.executable, str(ROOT / 'desktop/bar.py'),
+                                  *([args.setting] if args.setting else []), *([args.value] if args.value else [])])
+    if args.command == 'motion':
+        os.execv(sys.executable, [sys.executable, str(ROOT / 'desktop/motion.py'),
+                                  *([args.setting] if args.setting else []), *([args.value] if args.value else [])])
+    if args.command == 'widgets':
+        os.execv(sys.executable, [sys.executable, str(ROOT / 'hypr/widgets/widget_state.py'), *args.words])
+    if args.command == 'theme':
+        if args.words == ['new']:  # no name: the step-by-step maker in the gallery
+            os.execv(sys.executable, [sys.executable, str(ROOT / 'hypr/gallery/gallery.py'), 'new'])
+        if len(args.words) == 2 and args.words[0] == 'edit':
+            os.execv(sys.executable, [sys.executable, str(ROOT / 'hypr/gallery/gallery.py'), 'edit', args.words[1]])
+        os.execv(sys.executable, [sys.executable, str(ROOT / 'desktop/theme_maker.py'), *args.words])
+    if args.command == 'region':
+        os.execv(sys.executable, [sys.executable, str(ROOT / 'desktop/region.py'),
+                                  *(['--apply'] if args.apply else []), *(['--json'] if args.json else []),
+                                  *(['--clock', args.clock] if args.clock else [])])
+    if args.command == 'profile':
+        if args.value:
+            machine.set_profile(args.value)
+        chosen = machine.chosen_profile()
+        print(f"Profile: {chosen or machine.detected_profile()} ({'set by you' if chosen else 'detected'})")
+        print('GPUs: ' + (', '.join(sorted(machine.gpus())) or 'none found'))
+        return 0
+    if args.command == 'uninstall':
+        state_home = os.environ.get('XDG_STATE_HOME') or str(Path.home() / '.local/state')
+        steps = uninstall.plan(ROOT, Path.home(), state_home)
+        print(uninstall.describe(steps))
+        if not args.apply:
+            print('\nTo do this, log out of Hyprland, switch to a TTY (Ctrl+Alt+F3) and run: floral uninstall --apply')
+            return 0
+        if os.environ.get('HYPRLAND_INSTANCE_SIGNATURE'):
+            parser.error('Log out of Hyprland first and run this from a TTY (Ctrl+Alt+F3).')
+        if input('\nType "remove floral" to continue: ').strip() != 'remove floral':
+            print('Cancelled; nothing changed.')
+            return 1
+        folder = uninstall.apply(steps, Path.home())
+        print(f'Done. Floral moved to {folder}. Pick your previous desktop session at login.')
+        return 0
+    if args.command == 'text-size':
+        return text_size(args, parser)
+    if args.command == 'module':
+        return module_command(args, parser)
+    if args.command == 'notify-test':
+        return notify_test()
+    if args.command == 'login-theme':
+        return login_theme_command(args)
+    if args.command == 'firewall':
+        return firewall_command(args, parser)
+    if args.command == 'hibernate':
+        return hibernate_command(args, parser)
+    if args.command in ('export', 'import'):
+        return transfer_command(args)
+    if args.command == 'changelog':
+        notes = changelog(args.since)
+        print(notes or f'Nothing newer than {args.since}.')
+        return 0
+    if args.command == 'settings':
+        settings(args.page)
+    elif args.command == 'menu':
+        if args.json:
+            print(json.dumps([dict(group=g, label=l, icon=i) for g, l, i, _ in menu_actions()]))
+            return 0
+        return menu(args.run)
+    elif args.command == 'defaults':
+        for path in seed_defaults(ROOT):
+            print('Created ' + path)
+    else:
+        checks = inspect_desktop(ROOT)
+        if args.json:
+            print(json.dumps(checks, indent=2))
+            return int(any(c['status'] == 'fail' for c in checks))
+        print_checks(checks)
+        fixes = list(dict.fromkeys(c['fix'] for c in checks if c.get('fix')))
+        if not fixes:
+            return int(any(c['status'] == 'fail' for c in checks))
+        if not args.fix:
+            print('\nRun `floral doctor --fix` to apply the Fix commands above (it asks first).')
+            return int(any(c['status'] == 'fail' for c in checks))
+        return run_fixes(fixes, args.yes)
+    return 0
+
+
+def text_size(args, parser):
+    path = ROOT / 'dark-floral/design.json'
+    personal = json.loads(path.read_text()) if path.exists() else {}
+    if args.percent is None:
+        print(f"Text size: {round(float(personal.get('text_scale', 1)) * 100)}%")
+        return 0
+    if not 75 <= args.percent <= 200:
+        parser.error('Choose a size from 75 to 200 (percent).')
+    if args.percent == 100:
+        personal.pop('text_scale', None)
+    else:
+        personal['text_scale'] = args.percent / 100
+    path.parent.mkdir(mode=0o700, exist_ok=True)
+    path.write_text(json.dumps(personal, indent=2) + '\n')
+    live = ['--no-reload'] if not os.environ.get('HYPRLAND_INSTANCE_SIGNATURE') else []
+    subprocess.run(['/usr/bin/python', str(ROOT / 'design/apply.py'), *live], check=True)
+    print(f'Text size set to {args.percent}%. Reopen apps to see it everywhere.')
+    return 0
+
+
+def read_command(*args, check=False):
+    try:
+        return subprocess.run(args, capture_output=True, text=True, timeout=30).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ''
+
+
+def module_command(args, parser):
+    home = Path.home()
+    if args.action != 'list':
+        if not args.name:
+            parser.error('Name the module, for example: floral module disable local-ai')
+        modules.choose(args.name, {'enable': True, 'disable': False, 'auto': None}[args.action])
+        changed = modules.apply(ROOT, home)
+        if 'waybar/config' in changed:
+            subprocess.run(['systemctl', '--user', 'try-restart', 'waybar.service'], check=False)
+        if args.name == 'local-ai' and args.action == 'disable' and (ROOT / 'llama.env').exists():
+            print('Kept ~/.config/llama.env (your API key); delete it yourself if you no longer need it.')
+        if modules.BLUETOOTH_CONF in changed:
+            subprocess.run(['systemctl', '--user', 'try-restart', 'wireplumber.service'], check=False)
+        if modules.is_enabled(args.name, home):
+            steps = modules.system_steps(args.name, ROOT, read_command)
+        else:
+            steps = [modules.STOP[args.name]] if args.name in modules.STOP else []
+            if modules.packages(args.name, ROOT):
+                print(f'Packages stay installed; remove them with: sudo pacman -Rs '
+                      + ' '.join(modules.packages(args.name, ROOT)))
+        if steps:
+            print('\nTo finish, these commands run (sudo asks for your password):')
+            for step in steps:
+                print('  ' + step)
+            if args.yes or (sys.stdin.isatty() and confirm('Run them now? [Y/n] ', default=True)):
+                for step in steps:
+                    if subprocess.run(['bash', '-c', step]).returncode != 0:
+                        print('That failed; floral doctor shows what is still missing.', file=sys.stderr)
+                        return 1
+            else:
+                print('Skipped; floral doctor --fix offers them later.')
+        print()
+    for name, info in modules.MODULES.items():
+        state = 'on ' if modules.is_enabled(name, home) else 'off'
+        print(f"{state}  {name:15} {info['description']}")
+    return 0
+
+
+def firewall_command(args, parser):
+    import firewall
+    current = firewall.state(read_output)
+    if args.action == 'status':
+        print('Firewall: ' + ('on (ufw: incoming refused, outgoing allowed)' if current['on'] else 'off'))
+        if current['others']:
+            print('Other firewall active: ' + ', '.join(current['others']))
+        if not current['on']:
+            print('Turn it on with: floral firewall on')
+        return 0
+    if args.action == 'on' and current['others']:
+        print('Another firewall is already active (' + ', '.join(current['others']) + '); '
+              'two at once fight over the same rules. Disable it first.', file=sys.stderr)
+        return 1
+    steps = firewall.on_commands(current) if args.action == 'on' else firewall.off_commands()
+    print('These commands run (sudo asks for your password):')
+    for step in steps:
+        print('  ' + step)
+    if current['ssh'] and args.action == 'on':
+        print('sshd is running, so SSH stays reachable (rate-limited).')
+    if not args.yes:
+        if not sys.stdin.isatty():
+            parser.error('Not a terminal: rerun with --yes.')
+        if not confirm('Run them now? [y/N] '):
+            print('Nothing changed.')
+            return 1
+    for step in steps:
+        if subprocess.run(['bash', '-c', step]).returncode != 0:
+            print('Stopped: that command failed.', file=sys.stderr)
+            return 1
+    print('Firewall ' + ('on. To let something in, e.g. KDE Connect: sudo ufw allow 1714:1764/udp'
+                         if args.action == 'on' else 'off.'))
+    return 0
+
+
+def read_output(*args):
+    try:
+        return subprocess.run(args, capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ''
+
+
+def hibernate_command(args, parser):
+    import hibernate
+    from doctor import probe
+    btrfs = probe(['findmnt', '-no', 'FSTYPE', '/']).stdout.strip() == 'btrfs'
+    ready = hibernate.readiness(probe, btrfs=btrfs)
+    if args.action == 'status':
+        state = 'on' if hibernate.is_on() else 'off'
+        print(f'Hibernate after sleep: {state}' + (' (drop-ins missing; run floral hibernate on)'
+                                                   if state == 'on' and not hibernate.installed() else ''))
+        print(('Ready: ' + ready['detail']) if ready['ok'] else 'Not ready:')
+    if not ready['ok'] and args.action != 'off':
+        for problem in ready['problems']:
+            print('  - ' + problem)
+        if ready['commands']:
+            print('\nA swap file the size of your RAM (check free disk space first):')
+            for command in ready['commands']:
+                print('  ' + command)
+        if args.action == 'on':
+            print('\nNothing changed: fix the above, then run floral hibernate on again.', file=sys.stderr)
+            return 1
+    if args.action == 'status':
+        return 0
+    if args.action == 'on':
+        print(f'Sleeping on battery will hibernate after {hibernate.DELAY} asleep; on AC it stays suspended.')
+        print(f'Writes {hibernate.SLEEP_CONF} and {hibernate.LOGIND_CONF} (lid close on battery), with sudo.')
+        if not args.yes:
+            if not sys.stdin.isatty():
+                parser.error('Not a terminal: rerun with --yes.')
+            if not confirm('Turn it on? [y/N] '):
+                print('Nothing changed.')
+                return 1
+        for path, text in ((hibernate.SLEEP_CONF, hibernate.SLEEP_TEXT), (hibernate.LOGIND_CONF, hibernate.LOGIND_TEXT)):
+            subprocess.run(['sudo', 'mkdir', '-p', str(path.parent)], check=True)
+            subprocess.run(['sudo', 'tee', str(path)], input=text, text=True, stdout=subprocess.DEVNULL, check=True)
+    else:
+        subprocess.run(['sudo', 'rm', '-f', str(hibernate.SLEEP_CONF), str(hibernate.LOGIND_CONF)], check=True)
+    # logind rereads its config on SIGHUP; sleep.conf is read at each sleep.
+    subprocess.run(['sudo', 'systemctl', 'kill', '-s', 'HUP', 'systemd-logind'], check=False)
+    hibernate.set_state(args.action == 'on')
+    print('Done. ' + ('Test it once: floral hibernate status, then systemctl hibernate and power back on.'
+                      if args.action == 'on' else 'Sleeping is plain suspend again.'))
+    return 0
+
+
+def print_checks(checks):
+    for check in checks:
+        print(f"{check['status'].upper():4} {check['name']}: {check['detail']}")
+        if check['suggestion']:
+            print('     ' + check['suggestion'])
+        if check.get('fix'):
+            print('     Fix: ' + check['fix'])
+
+
+def run_fixes(fixes, assume_yes=False):
+    print('\nThese commands will run (sudo may ask for your password):')
+    for command in fixes:
+        print('  ' + command)
+    if not assume_yes and not confirm('Run them now? [y/N] '):
+        print('Nothing changed.')
+        return 1
+    failed = 0
+    for command in fixes:
+        print('\n$ ' + command)
+        failed += subprocess.run(['bash', '-c', command]).returncode != 0
+    print('\nChecking again:')
+    checks = inspect_desktop(ROOT)
+    print_checks(checks)
+    return int(bool(failed) or any(c['status'] == 'fail' for c in checks))
+
+
+def transfer_command(args):
+    import transfer
+    from datetime import date, datetime
+    home = Path.home()
+    state = machine.state_dir()
+    if args.command == 'export':
+        target = Path(args.file or home / f'floral-settings-{date.today().isoformat()}.tar.gz').expanduser()
+        if target.exists():
+            print(f'{target} already exists; choose another name.', file=sys.stderr)
+            return 1
+        written = transfer.export(ROOT, home, state, target, displays=args.displays)
+        print(f'Saved {len(written)} files to {target}')
+        print('It can hold paths and personal notes: keep it private. On the other machine,')
+        print('install Floral first, then run: floral import ' + target.name)
+        return 0
+    try:
+        files, manifest = transfer.read_archive(Path(args.file).expanduser(), ROOT)
+        rows = transfer.plan(files, ROOT, home, state)
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 1
+    print(f"Export from {manifest.get('created', 'an unknown date')}:")
+    for name, target, data, status in rows:
+        print(f'  {status:8} {target}')
+    changes = [r for r in rows if r[3] != 'same']
+    if not changes:
+        print('Nothing to change.')
+        return 0
+    if not args.apply:
+        print(f'\n{len(changes)} files would change. To write them, run: floral import {args.file} --apply')
+        return 0
+    backups = state / 'import-backups' / datetime.now().strftime('%Y%m%d-%H%M%S')
+    try:
+        written = transfer.apply(rows, ROOT, home, state, backups)
+    except (ValueError, OSError) as error:
+        print(f'Stopped: {error}', file=sys.stderr)
+        return 1
+    print(f'\nWrote {len(written)} files.' + (f' Replaced files were saved in {backups}' if backups.exists() else ''))
+    subprocess.run([sys.executable, str(ROOT / 'design/apply.py'), '--no-reload'])
+    print('Log out and back in to load everything.')
+    return 0
+
+
+def notify_test():
+    from doctor import notification_check, probe
+    check = notification_check(probe)
+    print(f"{check['status'].upper()} {check['detail']}")
+    if check['status'] != 'pass':
+        print('  Fix: ' + check['fix'] + '  (or run floral doctor --fix)')
+        return 1
+    for urgency, title, body in (('low', 'Floral test: low', 'Short popup; goes straight to history.'),
+                                 ('normal', 'Floral test: normal', 'A regular notification.'),
+                                 ('critical', 'Floral test: critical', 'Stays until you dismiss it.')):
+        subprocess.run(['notify-send', '-a', 'Floral', '-u', urgency, title, body], check=False)
+    print('Sent three test notifications. If no popup appeared, Do Not Disturb may be on (clock dropdown).')
+    return 0
+
+
+def update_with_retry(snapshot=None, attempts=3):
+    """A failed snapshot changes nothing, so offer to try again (e.g. after closing Timeshift)."""
+    for attempt in range(attempts):
+        try:
+            return run_update(ROOT, snapshot=snapshot)
+        except SnapshotError as error:
+            print(str(error), file=sys.stderr)
+            if attempt == attempts - 1 or not sys.stdin.isatty():
+                raise SnapshotError('Snapshot not created; the update did not start.') from error
+            if not confirm('\nTry the update again now? [y/N] '):
+                raise SnapshotError('Update not started. Run floral update --apply when ready.') from error
+
+
+def recovery_places():
+    """(backend, recovery parent, timeshift mount) for every place floral update may have used."""
+    places, paths = [], Paths()
+    if paths.timeshift_config.is_file():
+        try:
+            mount = Path(system_info(Commands(), paths)['storage'])
+            places.append(('timeshift', mount / 'floral-recovery' / str(os.getuid()), mount))
+        except (MaintenanceError, OSError, ValueError, KeyError) as error:
+            print(f'Skipping Timeshift recovery points: {error}', file=sys.stderr)
+    local = paths.local_storage / 'floral-recovery' / str(os.getuid())
+    places.append(('snapper' if paths.snapper_config.is_file() else 'none', local, None))
+    return places
+
+
+def prune_command(args, parser):
+    import prune
+    from maintenance import timeshift_holders
+    if args.keep < 1:
+        parser.error('--keep must be at least 1, so the newest recovery point is always kept.')
+    commands = Commands()
+    points, snaps = [], []
+    for backend, parent, mount in recovery_places():
+        points += recovery_points_in(parent)
+        rows = snapper_snapshots(commands) if backend == 'snapper' else ()
+        snaps += prune.floral_snapshots(backend, mount, rows)
+    points.sort(key=lambda p: p['id'], reverse=True)
+    result = prune.plan(points, snaps, args.keep)
+    for point in result['keep']:
+        print(f"Keep    recovery point {point['id']} ({prune.human(point['size'])})")
+    for point in result['folders']:
+        state = '' if point['ready'] else ', update stopped before its snapshot'
+        print(f"Delete  recovery point {point['id']} ({prune.human(point['size'])}{state})")
+    for backend, ident, comment in result['snapshots']:
+        print(f'Delete  {backend} snapshot {ident} ({comment})')
+    if not result['folders'] and not result['snapshots']:
+        RUN['declined'] = True  # nothing happened, so nothing to announce
+        print(f'Nothing to delete; {len(result["keep"])} recovery point(s) kept.')
+        return 0
+    print(f"\nFrees {prune.human(result['freed'])} of recovery archives plus the snapshots' unique data.")
+    print('Only snapshots made by floral update are listed; your own and scheduled ones are kept.')
+    if any(b == 'timeshift' for b, _, _ in result['snapshots']) and timeshift_holders(commands):
+        print('Timeshift is busy (its window or a snapshot is running). Try again when it is done.', file=sys.stderr)
+        return 1
+    if not args.yes:
+        if not sys.stdin.isatty():
+            parser.error('Not a terminal: rerun with --yes to delete without asking.')
+        if not confirm('Delete these now? [y/N] '):
+            print('Nothing deleted.')
+            return 1
+    for line in prune.apply(result, commands):
+        print('Deleted ' + line)
+    return 0
+
+
+def recovery_points_in(parent):
+    import prune
+    if parent.is_symlink() or parent.parent.is_symlink():
+        raise MaintenanceError('Refusing a symlinked recovery directory.')
+    return prune.recovery_points(parent)
+
+
+def show_recovery(args):
+    backend = snapshot_backend(ROOT)
+    system = system_info(Commands(), Paths()) if backend == 'timeshift' else local_info(backend)
+    mount = Path(system['storage'])
+    parent = mount / 'floral-recovery' / str(os.getuid())
+    if parent.is_symlink() or parent.parent.is_symlink():
+        raise MaintenanceError('Refusing a symlinked recovery directory.')
+    identifier = args.show or args.verify
+    if identifier:
+        if not re.fullmatch(r'\d{8}T\d{6}Z-[0-9a-f]{8}', identifier):
+            raise MaintenanceError('Use a recovery-point ID from floral recovery.')
+        folder = parent / identifier
+        if folder.is_symlink():
+            raise MaintenanceError('Refusing a symlinked recovery point.')
+        errors = verify_bundle(folder, mount)
+        if args.json:
+            result = dict(id=identifier, verified=not errors, errors=errors)
+            if args.show and not errors:
+                result['instructions'] = recovery_instructions(folder, json.loads((folder / 'manifest.json').read_text()))
+            print(json.dumps(result, indent=2))
+        elif errors:
+            for error in errors:
+                print('FAIL: ' + error)
+        elif args.show:
+            print(recovery_instructions(folder, json.loads((folder / 'manifest.json').read_text())))
+        else:
+            print('PASS: archive checksums, archive structure and paired snapshot identity verified.')
+        return int(bool(errors))
+    points = []
+    if parent.is_dir():
+        for folder in sorted(parent.iterdir(), reverse=True):
+            if folder.is_symlink() or not folder.is_dir():
+                continue
+            try:
+                manifest = json.loads((folder / 'manifest.json').read_text())
+                points.append(dict(id=folder.name, stage=manifest['stage'],
+                                   snapshot=manifest.get('snapshot'), backups_ready=manifest.get('backups_ready', False)))
+            except (OSError, ValueError, KeyError):
+                points.append(dict(id=folder.name, stage='unreadable'))
+    available = (snapshots(mount) if backend == 'timeshift' else
+                 [dict(name=str(s.get('number')), tags=s.get('description', '')) for s in snapper_snapshots()]
+                 if backend == 'snapper' else [])
+    if args.json:
+        print(json.dumps(dict(storage=str(mount), recovery_points=points, backend=backend, snapshots=available, timeshift_snapshots=available), indent=2))
+    else:
+        print('Recovery storage: ' + str(mount))
+        for point in points:
+            print(f"{point['id']}  {point['stage']}  snapshot={point.get('snapshot') or 'none'}")
+        if not points:
+            print('No paired Floral recovery points yet. A successful backup phase of update --apply creates one.')
+        print(f'Existing {backend.capitalize()} snapshots: {len(available)}' if backend != 'none'
+              else 'No system snapshot tool configured; recovery points hold config, /boot and package list only.')
+        for snapshot in available:
+            print(f"  {snapshot['name']}  {snapshot.get('tags', snapshot.get('error', ''))}")
+        print('Use --verify ID to check a point, or --show ID for recovery instructions. No restore is performed.')
+    return 0
+
+
+def announce(code, error=None):
+    """Popup for a finished command (see desktop/notify.py); quiet after you declined a question."""
+    if RUN.get('declined') or 'args' not in RUN:
+        return
+    try:
+        import notify
+        result = notify.outcome(RUN['args'], code, error, version())
+        if result:
+            notify.send(*result)
+    except Exception as problem:  # a popup must never turn a result into a crash
+        print(f'(notification not sent: {problem})', file=sys.stderr)
+
+
+if __name__ == '__main__':
+    try:
+        code = main()
+    except (MaintenanceError, OSError, ValueError) as error:
+        print(str(error), file=sys.stderr)
+        announce(1, error)
+        sys.exit(1)
+    announce(code)
+    sys.exit(code)

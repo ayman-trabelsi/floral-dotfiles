@@ -1,0 +1,56 @@
+/* Power / Boot Style Menu for Rofi - Pure Minimal, No Header, No Icons */
+@import "colors.rasi"
+
+configuration {
+    show-icons:                 false;
+    font:                       "Noto Sans 12";
+}
+
+window {
+    width:                      380px;
+    border:                     2px solid;
+    border-color:               @border-color;
+    background-color:           @bg-trans;
+    padding:                    12px;
+    location:                   center;
+    anchor:                     center;
+}
+
+mainbox {
+    spacing:                    0px;
+    background-color:           transparent;
+    children:                   [ "listview" ];
+}
+
+listview {
+    columns:                    1;
+    lines:                      6;
+    cycle:                      true;
+    scrollbar:                  false;
+    spacing:                    4px;
+    background-color:           transparent;
+}
+
+element {
+    spacing:                    10px;
+    padding:                    10px 14px;
+    background-color:           transparent;
+    text-color:                 @fg;
+    cursor:                     pointer;
+}
+
+element selected.normal {
+    background-color:           @surface;
+    text-color:                 #ffffff;
+}
+
+element-text {
+    vertical-align:             0.5;
+    background-color:           transparent;
+    text-color:                 inherit;
+    cursor:                     pointer;
+    font:                       "Noto Sans 11";
+}
+
+/* Shared desktop design */
+@import "@HOME@/.config/design/rofi.rasi"

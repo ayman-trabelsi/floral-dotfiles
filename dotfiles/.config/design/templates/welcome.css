@@ -1,0 +1,58 @@
+/* Welcome to Floral (hypr/welcome): six key cards, shown once at the first login. */
+#floral-welcome { background: transparent; }
+.welcome {
+  background: alpha($bg, $panel_opacity);
+  border: ${border_width}px solid alpha($muted, $popup_border_opacity);
+  border-radius: ${panel_radius}px;
+  box-shadow: ${shadow_high};
+  color: $fg;
+  font-family: "$font";
+  padding: 28px 28px ${panel_padding}px 28px;
+  margin: 24px;
+}
+.welcome-header { margin-bottom: 22px; }
+.welcome-flower { font-family: "$icon_font"; font-size: 40px; color: $accent1; }
+.welcome-title { font-size: ${text_heading}px; font-weight: 700; }
+.welcome-subtitle { color: $muted; font-size: ${font_size}px; }
+.welcome-card {
+  background: $surface;
+  border: ${border_width}px solid alpha($muted, ${border_opacity});
+  border-radius: ${panel_radius}px;
+  padding: 14px;
+  min-width: 220px;
+}
+.welcome-icon { background: alpha($accent1, 0.16); color: $accent1; border-radius: ${round_radius}px; min-width: 32px; min-height: 32px; }
+.welcome-card-title { font-size: ${text_title}px; font-weight: 600; }
+.welcome-card-detail { color: $muted; font-size: ${text_small}px; }
+.welcome .cap {
+  background: $overlay; color: $fg;
+  border: 1px solid alpha($muted, ${border_opacity});
+  border-bottom-width: 2px;
+  border-radius: ${small_radius}px;
+  padding: 0 6px; min-width: 12px;
+  font-size: ${text_caption}px; font-weight: 600;
+}
+.welcome .cap-plus { color: $muted; font-size: ${text_caption}px; }
+.welcome-footer {
+  margin-top: 22px; padding-top: 14px;
+  border-top: ${border_width}px solid alpha($muted, ${divider_opacity});
+}
+.welcome-again { color: $muted; font-size: ${text_small}px; }
+.welcome-footer button {
+  min-height: 34px; padding: 0 16px; border-radius: ${round_radius}px;
+  box-shadow: none; transition: ${transition}; font-weight: 600;
+}
+.welcome-secondary { background: $overlay; color: $fg; border: ${border_width}px solid alpha($muted, ${border_opacity}); }
+.welcome-secondary:hover { background: alpha($muted, ${hover_opacity}); }
+.welcome-primary { background: alpha($accent1, 0.16); color: $accent1; border: ${border_width}px solid alpha($accent1, 0.45); }
+.welcome-primary:hover { background: alpha($accent1, 0.26); }
+.welcome-footer button:focus { outline: ${focus_ring}; outline-offset: ${focus_offset}; }
+
+/* Cards rise in column by column. */
+@keyframes welcome-rise {
+  from { opacity: 0; margin-top: 10px; margin-bottom: -10px; }
+  to { opacity: 1; margin-top: 0; margin-bottom: 0; }
+}
+.welcome-card.rise-0 { animation: welcome-rise ${motion_slow}ms ${transition_easing} both; }
+.welcome-card.rise-1 { animation: welcome-rise ${motion_slow}ms ${transition_easing} ${motion_step_2}ms both; }
+.welcome-card.rise-2 { animation: welcome-rise ${motion_slow}ms ${transition_easing} ${motion_step_4}ms both; }

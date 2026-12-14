@@ -1,0 +1,8 @@
+# ~/.config/bash/local.sh: machine-specific shell setup, sourced by bash/bashrc.
+# Not tracked by git. Copy this file to bash/local.sh and add what you use.
+# path_add DIR [after] is defined in bashrc and adds DIR to PATH only once.
+
+# Examples:
+# path_add "$HOME/sdk/bin"                 # put a tool first on PATH
+# path_add "$HOME/other-tool/bin" after    # or last
+# export SOME_HOME="$HOME/some-sdk"

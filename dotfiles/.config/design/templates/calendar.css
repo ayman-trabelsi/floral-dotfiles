@@ -1,0 +1,31 @@
+window#floral-calendar-window { background: transparent; }
+/* The calendar column sits in the right of the notification dropdown, behind a soft divider. */
+.calendar-column {
+  background: transparent; color: $fg; border-left: ${border_width}px solid alpha($muted, ${divider_opacity});
+  padding: 0 4px 0 20px;
+}
+/* The chosen day on a tile, like the quick settings tiles. */
+.calendar-hero {
+  background: $overlay; border-radius: ${control_radius}px; padding: 12px 14px;
+  border: ${border_width}px solid alpha($accent1, 0.25);
+}
+.calendar-weekday { color: $accent1; font-size: ${text_small}px; font-weight: 600; }
+.calendar-date { color: $fg; font-size: ${text_heading}px; font-weight: 600; }
+.calendar-month-row { margin-top: 6px; }
+.calendar-month { color: $fg; font-size: ${font_size}px; font-weight: 600; }
+.calendar-column .calendar-nav {
+  min-height: 30px; min-width: 30px; padding: 0; border-radius: ${round_radius}px;
+  background: transparent; border-color: transparent; box-shadow: none; transition: ${transition};
+}
+.calendar-column .calendar-nav:hover { background: alpha($muted, ${hover_opacity}); }
+.calendar-column calendar { background: transparent; color: $fg; border: none; font-size: ${font_size}px; padding: 4px 0; }
+.calendar-column calendar.header { color: $fg; }
+.calendar-column calendar.highlight { color: $muted; font-size: ${text_caption}px; font-weight: 600; }
+.calendar-column calendar:selected { background-color: $accent1; color: $bg; border-radius: ${round_radius}px; }
+.calendar-column calendar:indeterminate { color: alpha($muted, 0.55); }
+.calendar-column .calendar-today {
+  min-height: 0; padding: 4px 14px; font-size: ${text_small}px; font-weight: 600;
+  background: alpha($accent1, 0.16); color: $accent1; box-shadow: none;
+  border: ${border_width}px solid alpha($accent1, 0.4); border-radius: ${round_radius}px; transition: ${transition};
+}
+.calendar-column .calendar-today:hover { background: alpha($accent1, 0.26); }

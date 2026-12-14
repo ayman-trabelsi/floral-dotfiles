@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# ═══════════════════════════════════════════════════════════════════
+# osd-ctl — Lightweight OSD trigger for volume, brightness, and mic
+#
+# Usage:
+#   osd-ctl volume-up      Increase volume by 5% and show OSD
+#   osd-ctl volume-down    Decrease volume by 5% and show OSD
+#   osd-ctl volume-mute    Toggle mute and show OSD
+#   osd-ctl mic-mute       Toggle mic mute and show OSD
+#   osd-ctl brightness-up  Increase brightness by 10% and show OSD
+#   osd-ctl brightness-down Decrease brightness by 10% and show OSD
+#   osd-ctl night on|off K Show the night light state (night_light.sh calls this)
+# ═══════════════════════════════════════════════════════════════════
+
+SOCKET_PATH="/tmp/osd-${USER}.sock"
+
+send_osd() {
+    # type value muted [label]; the label (a device name) is escaped by json.dumps.
+    python3 - "$SOCKET_PATH" "$1" "$2" "$3" "${4:-}" <<'PY' 2>/dev/null || true
+import json, socket, sys
+path, kind, value, muted, label = sys.argv[1:6]
+try:
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+    s.sendto(json.dumps({"type": kind, "value": int(value or 0), "muted": muted == "true",
+                         "label": label}).encode(), path)
+    s.close()
+except Exception:
+    pass
+PY
+}
+
+# The device's own name, e.g. "Speakers" or "WH-1000XM4", for the popup's title.
+device_name() {
+    wpctl inspect "$1" 2>/dev/null | sed -n 's/^[ *]*node\.description = "\(.*\)"$/\1/p' | head -n1
+}
+
+get_volume() {
+    # Get volume percentage from wpctl (WirePlumber)
+    local vol
+    vol=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null)
+    # Output: "Volume: 0.72" or "Volume: 0.72 [MUTED]"
+    local pct
+    pct=$(echo "$vol" | awk '{printf "%.0f", $2 * 100}')
+    echo "${pct:-0}"
+}
+
+is_muted() {
+    wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null | grep -q '\[MUTED\]'
+}
+
+is_mic_muted() {
+    wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null | grep -q '\[MUTED\]'
+}
+
+get_brightness() {
+    local cur max pct
+    cur=$(brightnessctl get 2>/dev/null)
+    max=$(brightnessctl max 2>/dev/null)
+    if [[ -n "$cur" && -n "$max" && "$max" -gt 0 ]]; then
+        pct=$(( (cur * 100 + max / 2) / max ))
+        echo "$pct"
+    else
+        echo "50"
+    fi
+}
+
+case "${1}" in
+    volume-up)
+        wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+ -l 1.0
+        vol=$(get_volume)
+        if is_muted; then
+            send_osd "volume" "$vol" "true" "$(device_name @DEFAULT_AUDIO_SINK@)"
+        else
+            send_osd "volume" "$vol" "false" "$(device_name @DEFAULT_AUDIO_SINK@)"
+        fi
+        ;;
+    volume-down)
+        wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- -l 1.0
+        vol=$(get_volume)
+        if is_muted; then
+            send_osd "volume" "$vol" "true" "$(device_name @DEFAULT_AUDIO_SINK@)"
+        else
+            send_osd "volume" "$vol" "false" "$(device_name @DEFAULT_AUDIO_SINK@)"
+        fi
+        ;;
+    volume-mute)
+        wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
+        vol=$(get_volume)
+        if is_muted; then
+            send_osd "volume" "$vol" "true" "$(device_name @DEFAULT_AUDIO_SINK@)"
+        else
+            send_osd "volume" "$vol" "false" "$(device_name @DEFAULT_AUDIO_SINK@)"
+        fi
+        ;;
+    mic-mute)
+        wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle
+        if is_mic_muted; then
+            send_osd "mic" "0" "true" "$(device_name @DEFAULT_AUDIO_SOURCE@)"
+        else
+            send_osd "mic" "0" "false" "$(device_name @DEFAULT_AUDIO_SOURCE@)"
+        fi
+        ;;
+    night)  # osd-ctl night on|off KELVIN: shown by night_light.sh, which does the switching
+        send_osd "night" "${3:-0}" "$([[ ${2:-} == off ]] && echo true || echo false)"
+        ;;
+    brightness-up)
+        brightnessctl s 10%+
+        brt=$(get_brightness)
+        send_osd "brightness" "$brt" "false"
+        ;;
+    brightness-down)
+        brightnessctl s 10%-
+        brt=$(get_brightness)
+        send_osd "brightness" "$brt" "false"
+        ;;
+    *)
+        echo "Usage: osd-ctl {volume-up|volume-down|volume-mute|mic-mute|brightness-up|brightness-down}"
+        exit 1
+        ;;
+esac

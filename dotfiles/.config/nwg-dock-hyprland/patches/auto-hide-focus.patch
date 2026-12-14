@@ -1,0 +1,64 @@
+--- a/main.go
++++ b/main.go
+@@ -180,7 +180,7 @@
+ 				if len(instances) == 1 {
+ 					button := taskButton(c, instances, position)
+ 					mainBox.PackStart(button, false, false, 0)
+-					if c.Class == activeClient.Class && !*autohide {
++					if c.Class == activeClient.Class {
+ 						button.SetObjectProperty("name", "active")
+ 					} else {
+ 						button.SetObjectProperty("name", "")
+@@ -188,7 +188,7 @@
+ 				} else if !isIn(alreadyAdded, c.Class) {
+ 					button := taskButton(c, instances, position)
+ 					mainBox.PackStart(button, false, false, 0)
+-					if c.Class == activeClient.Class && !*autohide {
++					if c.Class == activeClient.Class {
+ 						button.SetObjectProperty("name", "active")
+ 					} else {
+ 						button.SetObjectProperty("name", "")
+@@ -214,7 +214,7 @@
+ 				if len(instances) == 1 {
+ 					button := taskButton(t, instances, position)
+ 					mainBox.PackStart(button, false, false, 0)
+-					if t.Class == activeClient.Class && !*autohide {
++					if t.Class == activeClient.Class {
+ 						button.SetObjectProperty("name", "active")
+ 					} else {
+ 						button.SetObjectProperty("name", "")
+@@ -222,7 +222,7 @@
+ 				} else if !isIn(alreadyAdded, t.Class) {
+ 					button := taskButton(t, instances, position)
+ 					mainBox.PackStart(button, false, false, 0)
+-					if t.Class == activeClient.Class && !*autohide {
++					if t.Class == activeClient.Class {
+ 						button.SetObjectProperty("name", "active")
+ 					} else {
+ 						button.SetObjectProperty("name", "")
+--- a/tools.go
++++ b/tools.go
+@@ -241,6 +241,23 @@
+ 				imgSizeScaled/8, imgSizeScaled)
+ 		}
+ 	}
++    // Keep native task/menu behavior, replacing only its indicator artwork.
++    if len(instances) > 0 {
++    focusedClass := ""
++    if activeClient != nil {
++        focusedClass = activeClient.Class
++    }
++    indicator := floralIndicatorName(t.Class, focusedClass, vertical)
++    width, height := imgSizeScaled, imgSizeScaled/8
++    if vertical {
++        width, height = height, width
++    }
++    if themed, themedErr := gdkpixbuf.NewPixbufFromFileAtSize(
++        filepath.Join(configDirectory, "indicators", indicator), width, height); themedErr == nil {
++        pixbuf, err = themed, nil
++    }
++    }
++
+ 	if err == nil {
+ 		img = gtk.NewImageFromPixbuf(pixbuf)
+ 	}

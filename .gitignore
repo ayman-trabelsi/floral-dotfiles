@@ -1,0 +1,10 @@
+# The repository: dotfiles/ (linked into your home), setup/, docs/ and tests/.
+# Personal and generated files inside dotfiles/.config are listed in its own .gitignore.
+*.bak
+__pycache__/
+
+# Local test files stay on this PC; only tests/ and the hook test ship.
+test_*.py
+*_test.go
+!/tests/test_*.py
+!/.githooks/test_pre_commit.py

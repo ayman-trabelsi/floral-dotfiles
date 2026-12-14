@@ -1,0 +1,35 @@
+name: Bug report
+description: Something in Floral is broken or looks wrong.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead. Screenshots help.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Floral version
+      description: Output of `floral --version`.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: hyprland
+    attributes:
+      label: Hyprland version
+      description: First line of `hyprctl version`.
+  - type: dropdown
+    id: theme
+    attributes:
+      label: Theme
+      options: [Dark Floral, Sportcar, Matte Black, Hearth, Other or not related]
+  - type: textarea
+    id: doctor
+    attributes:
+      label: floral doctor output
+      description: Run `floral doctor` and paste the result. Check it for anything personal first.
+      render: text

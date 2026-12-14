@@ -1,0 +1,15 @@
+[SddmGreeterTheme]
+Name=Floral
+Description=Floral login screen: follows your Floral theme colors and wallpaper
+Author=Floral
+License=GPL-3.0
+Type=sddm-theme
+Version=1.0
+Website=
+Screenshot=
+MainScript=Main.qml
+ConfigFile=theme.conf
+TranslationsDirectory=
+Theme-Id=floral
+Theme-API=2.0
+QtVersion=6

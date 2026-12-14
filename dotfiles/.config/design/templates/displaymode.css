@@ -1,0 +1,41 @@
+/* Display mode picker: mirror, extend or one screen when a projector is plugged in. */
+#floral-display { background: transparent; }
+.floral-display {
+  background: alpha($bg, $panel_opacity);
+  border: ${border_width}px solid alpha($muted, $popup_border_opacity);
+  border-radius: ${panel_radius}px;
+  box-shadow: ${shadow_high};
+  color: $fg;
+  font-family: "$font";
+  padding: ${panel_padding}px;
+}
+.display-title { font-size: ${text_title}px; font-weight: 700; }
+.display-subtitle { color: $muted; font-size: ${font_size}px; margin-bottom: 14px; }
+button.display-tile {
+  background: $surface; background-image: none; box-shadow: none; color: $fg;
+  border: ${border_width}px solid alpha($muted, ${border_opacity});
+  border-radius: ${control_radius}px; padding: 12px 10px 10px 10px; min-width: 132px;
+  transition: ${transition};
+}
+button.display-tile:hover { background: alpha($muted, ${hover_opacity}); }
+button.display-tile.current { border-color: alpha($accent1, 0.45); }
+button.display-tile:focus { border-color: $accent1; background: alpha($accent1, 0.14); outline: none; }
+.tile-title { font-weight: 700; margin-top: 6px; }
+.tile-detail { color: $muted; font-size: ${text_caption}px; }
+.tile-badge {
+  background: $overlay; color: $muted; font-size: ${text_caption}px;
+  border-radius: ${small_radius}px; padding: 1px 8px; margin-top: 6px;
+}
+button.display-tile.current .tile-badge { background: alpha($accent1, 0.22); color: $accent1; }
+button.display-tile:focus .tile-badge { background: $accent1; color: $bg; }
+.screen { border-radius: ${small_radius}px; border: ${border_width}px solid alpha($muted, 0.6); }
+.screen.laptop.on { background: alpha($accent2, 0.55); border-color: $accent2; }
+.screen.projector.on { background: alpha($accent1, 0.55); border-color: $accent1; }
+.screen.off { background: transparent; border-style: dashed; }
+button.display-tile:focus .screen.on { box-shadow: ${shadow_low}; }
+.display-footer { margin-top: 14px; }
+.floral-display .key-hint {
+  background: $overlay; color: $fg; font-size: ${text_caption}px;
+  border-radius: ${small_radius}px; padding: 2px 6px;
+}
+.floral-display .key-action { color: $muted; font-size: ${text_caption}px; margin-right: 10px; }

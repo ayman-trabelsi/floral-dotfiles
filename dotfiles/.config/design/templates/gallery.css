@@ -1,0 +1,93 @@
+/* Floral gallery (Super + Shift + T / W): themes as small desktops, wallpapers as a grid. */
+#floral-gallery { background: transparent; }
+.gallery {
+  background: alpha($bg, $panel_opacity);
+  border: ${border_width}px solid alpha($muted, $popup_border_opacity);
+  border-radius: ${panel_radius}px;
+  box-shadow: ${shadow_high};
+  color: $fg;
+  font-family: "$font";
+}
+.gallery-header { padding: ${panel_padding}px ${panel_padding}px 8px ${panel_padding}px; }
+.gallery-title { font-size: ${text_title}px; font-weight: 700; }
+.gallery-status { color: $muted; font-size: ${text_small}px; }
+.gallery-tabs { background: $surface; border: 1px solid alpha($muted, ${border_opacity}); border-radius: ${round_radius}px; padding: 3px; }
+.gallery-tabs button {
+  background: transparent; background-image: none; border: none; box-shadow: none;
+  color: $muted; border-radius: ${round_radius}px; padding: 4px 16px; min-height: 0;
+  transition: ${transition};
+}
+.gallery-tabs button:hover { color: $fg; }
+.gallery-tabs button:checked { background: alpha($accent1, 0.18); color: $fg; font-weight: 600; }
+.gallery-grid { padding: 8px ${panel_padding}px ${panel_padding}px ${panel_padding}px; }
+.gallery-grid flowboxchild.gallery-card {
+  padding: 10px; border-radius: ${panel_radius}px;
+  border: 1px solid transparent; background: transparent;
+  transition: ${transition};
+}
+.gallery-grid flowboxchild.gallery-card:hover { background: alpha($muted, ${hover_opacity}); }
+.gallery-grid flowboxchild.gallery-card:selected,
+.gallery-grid flowboxchild.gallery-card:focus {
+  background: alpha($accent1, 0.12);
+  border-color: alpha($accent1, 0.6);
+  outline: none;
+}
+.gallery-grid flowboxchild.gallery-card.active { border-color: $accent1; }
+.card-title { font-weight: 600; font-size: ${font_size}px; color: $fg; }
+.card-detail { color: $muted; font-size: ${text_small}px; }
+.card-badge {
+  background: alpha($accent1, 0.18); color: $accent1; font-size: ${text_caption}px; font-weight: 600;
+  border-radius: ${round_radius}px; padding: 1px 8px;
+}
+.gallery-footer {
+  border-top: 1px solid alpha($muted, ${divider_opacity});
+  padding: 8px ${panel_padding}px;
+}
+.gallery .key-hint {
+  background: $overlay; color: $fg; font-size: ${text_caption}px;
+  border-radius: ${small_radius}px; padding: 2px 6px;
+}
+.gallery .key-action { color: $muted; font-size: ${text_caption}px; margin-right: 10px; }
+button.gallery-link {
+  background: transparent; background-image: none; border: none; box-shadow: none;
+  color: $accent1; font-size: ${text_small}px; padding: 2px 6px;
+}
+button.gallery-link:hover { background: alpha($accent1, 0.12); border-radius: ${small_radius}px; }
+
+/* New theme: the last card on Themes, and the four-step maker it opens. */
+.new-theme-face {
+  border: ${border_width}px dashed alpha($muted, ${border_strong_opacity});
+  border-radius: ${tile_radius}px;
+  background: alpha($accent1, 0.04);
+}
+flowboxchild.new-theme:hover .new-theme-face, flowboxchild.new-theme:selected .new-theme-face { border-color: $accent1; }
+.new-theme-plus { font-family: "$icon_font"; font-size: ${text_heading}px; color: $accent1; }
+.maker-steps { padding: 4px ${panel_padding}px 6px ${panel_padding}px; }
+.maker-step { color: $muted; font-size: ${text_small}px; transition: ${transition}; }
+.maker-step.done { color: $fg; font-weight: 600; }
+.maker-fill { padding: 0 ${panel_padding}px; }
+.maker-fill trough { background: $overlay; min-height: 3px; border-radius: ${round_radius}px; border: none; }
+.maker-fill progress {
+  background-image: linear-gradient(to right, $accent1, $accent2); min-height: 3px;
+  border-radius: ${round_radius}px; border: none;
+}
+.maker-page { padding: 16px ${panel_padding}px 8px ${panel_padding}px; }
+.maker-intro { color: $muted; font-size: ${text_small}px; }
+.maker-heading { font-weight: 600; font-size: ${font_size}px; margin-top: 6px; }
+.maker-swatch { min-width: 30px; min-height: 26px; padding: 2px; border-radius: ${small_radius}px; }
+.maker-swatch-name { color: $fg; font-size: ${text_small}px; margin-right: 14px; }
+.maker-checks { color: $muted; font-size: ${text_small}px; margin-top: 6px; }
+.maker-checks.warning { color: $warn; }
+.maker-message { color: $muted; font-size: ${text_small}px; }
+.maker-actions {
+  border-top: 1px solid alpha($muted, ${divider_opacity});
+  padding: 8px ${panel_padding}px;
+}
+/* Swatches drop in one after another when the colors step opens. */
+@keyframes swatch-drop { from { opacity: 0; margin-top: -8px; } to { opacity: 1; margin-top: 0; } }
+.drop-0 { animation: swatch-drop ${motion_emphasized} 0ms backwards; }
+.drop-1 { animation: swatch-drop ${motion_emphasized} 50ms backwards; }
+.drop-2 { animation: swatch-drop ${motion_emphasized} 100ms backwards; }
+.drop-3 { animation: swatch-drop ${motion_emphasized} 150ms backwards; }
+.drop-4 { animation: swatch-drop ${motion_emphasized} 200ms backwards; }
+.drop-5 { animation: swatch-drop ${motion_emphasized} 250ms backwards; }

@@ -1,0 +1,14 @@
+[Unit]
+Description=Automount USB drives and SD cards (udiskie)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+# --smart-tray shows a tray icon only while a drive is mounted, for safe removal.
+ExecStart=/usr/bin/udiskie --automount --notify --smart-tray
+Restart=on-failure
+RestartSec=2s
+
+[Install]
+WantedBy=graphical-session.target

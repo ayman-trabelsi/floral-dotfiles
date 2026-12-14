@@ -1,0 +1,43 @@
+/* Volume, brightness and microphone popups: a capsule at the bottom centre with an
+   icon tile, the device name and value, and a slim slider that glides to the new level. */
+#osd-box {
+  background: alpha($bg, $panel_opacity);
+  border-radius: ${panel_radius}px;
+  border: ${border_width}px solid alpha($muted, $popup_border_opacity);
+  padding: ${popup_padding_x}px;
+  box-shadow: ${shadow_mid};
+}
+#osd-tile {
+  background: alpha($accent1, 0.16);
+  border-radius: ${tile_radius}px;
+  min-width: 40px; min-height: 40px;
+  transition: ${transition};
+}
+#osd-icon { font-family: "$icon_font"; font-size: 18px; color: $accent1; }
+#osd-title {
+  font-family: "$font"; font-size: ${text_small}px; font-weight: 600; color: $fg;
+}
+#osd-label {
+  font-family: "$font"; font-size: ${text_small}px; color: $muted;
+  font-feature-settings: "tnum";
+}
+#osd-progress trough { background: $overlay; min-height: 6px; min-width: 200px; }
+#osd-progress progress {
+  background-image: linear-gradient(to right, $accent1, $accent2);
+  background-color: $accent1; box-shadow: none; min-height: 6px;
+}
+#osd-progress trough, #osd-progress progress { border-radius: ${round_radius}px; border: none; }
+
+/* Muted: the tile turns to the error tint and the bar steps back. */
+#osd-box.muted #osd-tile { background: alpha($error, 0.18); }
+#osd-box.muted #osd-icon { color: $error; }
+#osd-box.muted #osd-label { color: $error; }
+#osd-box.muted #osd-progress progress { background-image: none; background-color: $muted; }
+
+/* A new icon rises into the tile: louder or quieter, muted, another device. Two names take
+   turns so each change starts the animation again. */
+#osd-box.morph-a #osd-icon { animation: osd-morph-a ${motion_emphasized}; }
+#osd-box.morph-b #osd-icon { animation: osd-morph-b ${motion_emphasized}; }
+#osd-box.morph-a #osd-tile, #osd-box.morph-b #osd-tile { transition: all ${motion_emphasized}; }
+@keyframes osd-morph-a { from { opacity: 0.2; margin-top: 10px; } to { opacity: 1; margin-top: 0; } }
+@keyframes osd-morph-b { from { opacity: 0.2; margin-top: 10px; } to { opacity: 1; margin-top: 0; } }

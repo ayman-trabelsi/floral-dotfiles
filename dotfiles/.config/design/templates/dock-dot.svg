@@ -1,0 +1,3 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="$dot_width" height="$dot_height" viewBox="0 0 $dot_width $dot_height">
+  <rect x="$dot_x" y="$dot_y" width="$dot_w" height="$dot_h" rx="$dot_radius" fill="$dot_color" />
+</svg>

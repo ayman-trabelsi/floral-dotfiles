@@ -1,0 +1,54 @@
+/* Clipboard history (hypr/clipboard): search, filter chips, list and a preview pane. */
+window#floral-clipboard { background: transparent; }
+.clip-panel {
+  background: alpha($bg, $panel_opacity); color: $fg;
+  border: ${border_width}px solid alpha($muted, ${border_opacity});
+  border-radius: ${panel_radius}px; padding: 16px; margin: 24px; box-shadow: ${shadow_high};
+}
+.clip-search {
+  min-height: 40px; padding: 0 14px; border-radius: ${round_radius}px; font-size: ${font_size}px;
+  background: $surface; border: ${border_width}px solid alpha($muted, ${border_opacity}); box-shadow: none;
+}
+.clip-search:focus { border-color: alpha($accent1, 0.6); }
+.clip-chips { margin: 12px 0 6px; }
+.clip-chip {
+  min-height: 24px; padding: 0 12px; border-radius: ${round_radius}px; border: none;
+  background: $overlay; color: $muted; font-size: ${text_small}px;
+}
+.clip-chip:hover { color: $fg; }
+.clip-chip.on { background: alpha($accent1, 0.16); color: $accent1; font-weight: 600; box-shadow: inset 0 0 0 ${border_width}px alpha($accent1, 0.45); }
+.clip-list, .clip-list row { background: transparent; }
+.clip-list row { border-radius: ${control_radius}px; border: ${focus_width}px solid transparent; transition: ${transition}; outline: none; }
+.clip-list row:hover { background: alpha($muted, ${hover_opacity}); }
+.clip-list row:selected { background: alpha($accent1, 0.16); color: $fg; box-shadow: inset 0 0 0 ${border_width}px alpha($accent1, 0.45); }
+.clip-list row:selected .clip-icon { background: $accent1; }
+.clip-list row:selected .clip-glyph { color: $bg; }
+.clip-row { padding: 6px 8px; }
+.clip-section {
+  color: $muted; font-size: ${text_small}px; font-weight: 600;
+  margin: 10px 6px 4px;
+}
+.clip-icon { background: $overlay; border-radius: ${round_radius}px; }
+.clip-thumb { background: $surface; border-radius: ${control_radius}px; border: ${border_width}px solid alpha($muted, ${border_opacity}); }
+.clip-glyph { font-family: "$icon_font"; font-size: 18px; color: $muted; }
+.clip-title { color: $fg; font-size: ${font_size}px; }
+.clip-meta { color: $muted; font-size: ${text_caption}px; margin-top: 2px; }
+.clip-pin { font-family: "$icon_font"; color: alpha($muted, 0.5); }
+.clip-pin.on { color: $accent1; }
+.clip-empty-glyph { font-family: "$icon_font"; font-size: 40px; color: alpha($accent1, 0.7); }
+.clip-empty-title { color: $fg; font-size: ${text_title}px; font-weight: 600; }
+.clip-empty-hint { color: $muted; font-size: ${text_small}px; }
+.clip-footer {
+  color: $muted; font-size: ${text_small}px; margin-top: 10px; padding-top: 10px;
+  border-top: ${border_width}px solid alpha($muted, ${divider_opacity});
+}
+.clip-preview {
+  background: $surface; border-radius: ${panel_radius}px; padding: 12px;
+  border: ${border_width}px solid alpha($muted, ${divider_opacity});
+}
+.clip-preview-text { color: $fg; font-family: "$terminal_font", monospace; font-size: ${text_small}px; }
+.clip-panel .key-hint {
+  background: $overlay; color: $fg; font-size: ${text_caption}px;
+  border-radius: ${small_radius}px; padding: 2px 6px;
+}
+.clip-panel .key-action { color: $muted; font-size: ${text_caption}px; margin-right: 10px; }

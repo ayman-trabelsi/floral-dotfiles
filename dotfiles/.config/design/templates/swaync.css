@@ -1,0 +1,136 @@
+/* Native SwayNC sizes and state colors, kept within the active theme. */
+:root {
+  --notification-icon-size: 32px;
+  --notification-app-icon-size: 14px;
+  --notification-group-icon-size: 24px;
+  --text-color: $fg;
+  --text-color-disabled: $muted;
+  --bg-selected: $accent1;
+  --noti-bg-focus: $overlay;
+  --noti-bg-hover: $overlay;
+  --font-size-body: ${font_size}px;
+  --font-size-summary: ${font_size}px;
+}
+/* GNOME-inspired notifications, with the active theme palette. */
+.control-center {
+  background: alpha($bg, $panel_opacity); color: $fg;
+  background-image: none;
+  border: ${border_width}px solid alpha($muted, ${border_opacity});
+  border-radius: ${panel_radius}px; padding: 0 348px 0 16px;
+  box-shadow: ${shadow_high};
+}
+.control-center-list, .notification-row, .notification-background { background: transparent; }
+.notification {
+  background: $surface; color: $fg; background-image: none;
+  border: ${border_width}px solid alpha($muted, ${border_opacity});
+  border-radius: ${panel_radius}px; padding: 0; margin: 4px;
+  box-shadow: none;
+}
+.notification-default-action { padding: 12px 14px; }
+.notification-content { background: transparent; padding: 0; border: none; }
+.notification.critical { border-color: $error; }
+.notification-row .notification-background .notification .notification-default-action .notification-content .text-box .summary {
+  font-weight: 600; font-size: ${font_size}px; color: $fg; margin-bottom: 3px;
+}
+.notification-row .notification-background .notification .notification-default-action .notification-content .text-box .body {
+  color: $muted; font-size: ${font_size}px; font-weight: normal;
+}
+.notification-row .notification-background .notification .notification-default-action .notification-content .text-box .time,
+.app-name, .time { color: $muted; font-size: ${text_caption}px; font-weight: normal; }
+.notification-action, .notification-default-action { background: transparent; color: $fg; border-radius: ${control_radius}px; }
+.notification-action { background: $overlay; border: none; min-height: 30px; margin: 0 4px 4px; }
+.notification-action:hover, .notification-default-action:hover { background: alpha($muted, ${hover_opacity}); }
+.close-button { background: transparent; color: $muted; border: none; border-radius: ${round_radius}px; min-width: 24px; min-height: 24px; padding: 0; }
+.close-button:hover { background: alpha($muted, ${hover_opacity}); color: $fg; }
+.floating-notifications .notification { margin: 8px 12px; box-shadow: ${shadow_mid}; }
+.floating-notifications .notification.critical { border-color: $error; box-shadow: ${shadow_high}; }
+/* Cards fade as they slide in and out; the compositor moves the popup window itself. */
+.notification, .notification-default-action, .notification-action { transition: ${transition}; }
+.notification-row { transition: opacity ${notification_motion}; }
+/* Grouped by app: a folded stack shows the newest card with the older ones peeking
+   out underneath; clicking fans it out, the header's x clears just that app. */
+.notification-group { background: transparent; margin: 2px 0 8px; transition: opacity ${notification_motion}; }
+.notification-group:focus { background: transparent; }
+.notification-group .notification-group-headers { margin: 4px 8px 2px; color: $muted; }
+.notification-group .notification-group-headers .notification-group-header { color: $muted; font-size: ${text_small}px; font-weight: 600; }
+.notification-group .notification-group-headers .notification-group-icon { color: $muted; -gtk-icon-size: ${text_title}px; }
+.notification-group .notification-group-buttons { margin: 0 8px; }
+.notification-group .notification-group-buttons button {
+  min-height: 22px; min-width: 22px; padding: 0 6px; background: transparent; border: none;
+  color: $muted; font-size: ${text_caption}px; border-radius: ${round_radius}px;
+}
+.notification-group .notification-group-buttons button:hover { background: alpha($muted, ${hover_opacity}); color: $fg; }
+.notification-group .notification-group-close-button .close-button { margin: 6px 12px; }
+.notification-group.collapsed .notification-row .notification { background-color: $surface; }
+.notification-group.collapsed .notification-row:not(:last-child) .notification { margin: 0 14px -6px; border-color: alpha($muted, ${divider_opacity}); }
+.notification-group.collapsed .notification-row:not(:last-child) .notification-action,
+.notification-group.collapsed .notification-row:not(:last-child) .notification-default-action { opacity: 0; }
+.notification-group.collapsed:hover .notification-row:not(:only-child) .notification { background-color: $overlay; }
+.notification-group.collapsed.not-expanded { opacity: 0.55; }
+.widget { margin: 4px; padding: 6px; }
+.widget-title { color: $fg; margin: 8px 4px 4px; padding: 6px; }
+.widget-title > label { font-size: ${text_title}px; font-weight: 600; }
+/* "Clear all" is the same tinted pill as the calendar's Today. */
+.widget-title > button {
+  background: alpha($accent1, 0.16); color: $accent1; border: ${border_width}px solid alpha($accent1, 0.4);
+  border-radius: ${round_radius}px; font-size: ${text_caption}px; font-weight: 600; min-height: 24px; padding: 4px 12px;
+}
+.widget-title > button:hover { background: alpha($accent1, 0.26); }
+.widget-buttons-grid, .widget-volume, .widget-backlight {
+  background: $surface; color: $fg; border: 1px solid alpha($muted, ${divider_opacity});
+  border-radius: ${panel_radius}px; padding: 8px; margin: 4px;
+}
+.widget-buttons-grid flowboxchild { padding: 3px; }
+.widget-buttons-grid flowboxchild button {
+  font-family: "$font", "$icon_font", sans-serif;
+  font-size: ${font_size}px; font-weight: 600; min-height: 40px;
+  border-radius: ${control_radius}px; padding: 6px 10px; margin: 0;
+  background: $overlay; color: $fg; border: 1px solid transparent;
+}
+.widget-buttons-grid flowboxchild button:hover { background: alpha($muted, ${hover_opacity}); }
+.widget-buttons-grid flowboxchild button.toggle:checked { background: alpha($accent1, 0.16); color: $accent1; border-color: alpha($accent1, 0.45); }
+/* Quick toggles in the clock dropdown: four chips, icon over label, lit while on. */
+.control-center .widget-buttons-grid { background: transparent; border: none; padding: 0; margin: 4px 0 2px; }
+.control-center .widget-buttons-grid flowboxchild { padding: 0 3px; }
+.control-center .widget-buttons-grid flowboxchild button {
+  min-height: 56px; padding: 8px 4px; border-radius: ${control_radius}px;
+  font-size: ${text_small}px; background: $overlay; border-color: transparent;
+}
+.control-center .widget-buttons-grid flowboxchild button label { font-size: ${text_small}px; }
+.control-center .widget-buttons-grid flowboxchild button:hover { background: alpha($muted, ${border_strong_opacity}); }
+.control-center .widget-buttons-grid flowboxchild button.toggle:checked,
+.control-center .widget-buttons-grid flowboxchild button.toggle.active { background: alpha($accent1, 0.16); color: $accent1; border-color: alpha($accent1, 0.45); }
+.control-center .widget-buttons-grid flowboxchild button.toggle:checked:hover { background: alpha($accent1, 0.26); }
+/* Media card: shown only while something plays (autohide). */
+.widget-mpris { padding: 0; margin: 4px; }
+.widget-mpris .widget-mpris-player {
+  background: $surface; border: 1px solid alpha($muted, ${divider_opacity});
+  border-radius: ${panel_radius}px; margin: 0; box-shadow: none;
+}
+.widget-mpris .widget-mpris-player .mpris-background { opacity: 0.35; }
+.widget-mpris .widget-mpris-player .mpris-overlay { padding: 10px 12px; background-color: alpha($bg, 0.6); border-radius: ${panel_radius}px; }
+.widget-mpris .widget-mpris-album-art { border-radius: ${control_radius}px; -gtk-icon-size: 52px; box-shadow: ${shadow_low}; }
+.widget-mpris .widget-mpris-title { color: $fg; font-weight: 600; font-size: ${font_size}px; }
+.widget-mpris .widget-mpris-subtitle { color: $muted; font-size: ${text_small}px; }
+.widget-mpris .widget-mpris-player button {
+  background: transparent; border: none; color: $fg; min-height: 30px; min-width: 30px;
+  padding: 0; border-radius: ${round_radius}px;
+}
+.widget-mpris .widget-mpris-player button:hover { background: alpha($muted, ${border_strong_opacity}); }
+.widget-mpris > box > button { background: transparent; border: none; color: $muted; min-width: 20px; padding: 0; }
+.widget-mpris > box > button:disabled { opacity: 0; }
+.widget-dnd { background: transparent; border: none; padding: 8px 10px; margin: 4px; }
+.widget-dnd > label { color: $fg; font-size: ${font_size}px; }
+.widget-dnd switch, .widget-dnd switch slider { border-radius: ${round_radius}px; }
+.control-center-list-placeholder { color: $muted; font-size: ${text_title}px; padding: 22px 8px; }
+.app-icon { -gtk-icon-size: ${icon_size}px; }
+/* GTK4's theme uses negative thumb margins; keep measured sizes positive. */
+.widget-volume scale slider, .widget-backlight scale slider {
+  background: $fg; border: none; padding: 0; margin: -4px;
+  min-width: 14px; min-height: 14px; border-radius: ${round_radius}px;
+}
+/* SwayNC runs on GTK 4, which also marks mouse clicks as focus: ring only on keyboard focus. */
+button:focus, entry:focus, switch:focus, scale:focus, row:focus { outline: none; }
+button:focus-visible, entry:focus-visible, switch:focus-visible, scale:focus-visible, row:focus-visible {
+  outline: ${focus_ring}; outline-offset: ${focus_offset};
+}

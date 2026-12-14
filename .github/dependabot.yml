@@ -1,0 +1,10 @@
+# Keeps the GitHub Actions used by CI up to date with a monthly pull request.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci

@@ -1,0 +1,19 @@
+# Normalise line endings: these files run on Linux, and a CRLF in a shell
+# script or Hyprland config breaks it.
+* text=auto eol=lf
+
+# Binary assets: never diff or convert.
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.webp binary
+*.ico  binary
+
+# Patches are applied with `patch`, so keep them byte-exact.
+*.patch -text
+
+# GitHub's language bar: count only what runs on the desktop. Tests and CI
+# scripts stay in the repo but are left out of the percentages.
+tests/**          linguist-vendored
+.github/**        linguist-vendored

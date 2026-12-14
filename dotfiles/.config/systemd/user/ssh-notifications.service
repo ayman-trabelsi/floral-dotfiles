@@ -1,0 +1,16 @@
+[Unit]
+Description=Desktop alerts for failed and successful SSH logins
+PartOf=graphical-session.target
+After=graphical-session.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python %h/.config/hypr/settings/ssh_notifications.py
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=graphical-session.target

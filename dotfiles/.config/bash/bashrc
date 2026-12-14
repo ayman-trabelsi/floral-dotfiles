@@ -1,0 +1,45 @@
+#
+# ~/.bashrc
+#
+
+# If not running interactively, don't do anything
+[[ $- != *i* ]] && return
+
+# ble.sh: load first, attach at the very end (its documented setup)
+[[ -f /usr/share/blesh/ble.sh ]] && source /usr/share/blesh/ble.sh --noattach
+
+alias ls='ls --color=auto'
+alias grep='grep --color=auto'
+
+# History: large, appended (not overwritten) by every terminal, no duplicates
+HISTSIZE=50000
+HISTFILESIZE=100000
+HISTCONTROL=ignoreboth:erasedups
+shopt -s histappend
+
+# Custom prompt with Full Path (fallback; starship below replaces it when installed)
+export PS1="\[\033[38;2;46;196;182m\]\u@\h\[\033[00m\]:\[\033[38;2;230;57;70m\]\$PWD\[\033[00m\]\$ "
+
+# Prepend/append to PATH only once, so nested shells don't keep growing it
+path_add() { case ":$PATH:" in *":$1:"*) ;; *) [ "$2" = after ] && PATH="$PATH:$1" || PATH="$1:$PATH";; esac; }
+path_add "$HOME/.local/bin"
+# Local llama-server for Claude Code: run `claude-local` (plain `claude` keeps your claude.ai login,
+# which Remote Control needs). Key comes from ~/.config/llama.env.
+# Defined only when ~/.config/llama.env exists (created by: floral module enable local-ai).
+if [ -f ~/.config/llama.env ]; then
+    claude-local() {
+        ( . ~/.config/llama.env && ANTHROPIC_BASE_URL="http://localhost:8001" ANTHROPIC_API_KEY="$LLAMA_API_KEY" CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 command claude "$@" )
+    }
+fi
+path_add "$HOME/.npm-global/bin"
+
+# Machine-specific tools (SDKs, editors, toolchains) live in an untracked file;
+# see bash/local.sh.example
+[[ -f ~/.config/bash/local.sh ]] && . ~/.config/bash/local.sh
+export PATH
+
+# Prompt (~/.config/starship.toml) and `z <dir>` jumping; both were installed but never initialised
+command -v starship >/dev/null && eval "$(starship init bash)"
+command -v zoxide >/dev/null && eval "$(zoxide init bash)"
+
+[[ ${BLE_VERSION-} ]] && ble-attach

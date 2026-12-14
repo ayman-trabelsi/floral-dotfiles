@@ -1,0 +1,11 @@
+#
+# ~/.bash_profile
+#
+
+# Interactive login shells get everything from bashrc
+[[ -f ~/.bashrc ]] && . ~/.bashrc
+
+# Non-interactive login shells return early from bashrc, so give them ~/.local/bin here
+case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH";; esac
+# and any machine-specific login setup from the untracked bash/profile.local.sh
+[[ -f ~/.config/bash/profile.local.sh ]] && . ~/.config/bash/profile.local.sh

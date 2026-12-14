@@ -1,0 +1,41 @@
+/* Calculator (hypr/calculator, Super + =): a display with the live answer, then the history. */
+window#floral-calculator { background: transparent; }
+.calc-panel {
+  background: alpha($bg, $panel_opacity); color: $fg; font-family: "$font";
+  border: ${border_width}px solid alpha($muted, ${border_opacity});
+  border-radius: ${panel_radius}px; padding: ${panel_padding}px; margin: 24px; box-shadow: ${shadow_high};
+}
+.calc-display {
+  background: $surface; border-radius: ${control_radius}px; padding: 12px 16px 10px;
+  border: ${border_width}px solid alpha($muted, ${border_opacity}); transition: ${transition};
+}
+.calc-entry {
+  background: transparent; border: none; box-shadow: none; padding: 0; min-height: 28px;
+  color: $fg; font-family: "$terminal_font", monospace; font-size: ${text_title}px;
+}
+.calc-answer { font-family: "$terminal_font", monospace; font-size: 34px;
+  color: $accent1; font-weight: 600; min-height: 46px; margin-top: 4px;
+}
+.calc-answer.waiting { color: alpha($muted, 0.6); }
+.calc-note { color: $muted; font-size: ${text_caption}px; }
+.calc-group { color: $muted; font-size: ${text_small}px; font-weight: 600; margin: 14px 6px 4px; }
+.calc-list, .calc-list row { background: transparent; }
+.calc-list row {
+  border-radius: ${control_radius}px; padding: 7px 10px; outline: none;
+  border: ${focus_width}px solid transparent; transition: ${transition};
+}
+.calc-list row:hover { background: alpha($muted, ${hover_opacity}); }
+.calc-list row:selected { background: alpha($accent1, 0.16); color: $fg; box-shadow: inset 0 0 0 ${border_width}px alpha($accent1, 0.45); }
+.calc-expression { color: $muted; font-family: "$terminal_font", monospace; font-size: ${text_small}px; }
+.calc-result { color: $fg; font-family: "$terminal_font", monospace; font-size: ${font_size}px; font-weight: 600; }
+.calc-list row:selected .calc-result { color: $accent1; }
+.calc-empty { color: $muted; font-size: ${text_small}px; margin: 24px 0; }
+.calc-footer {
+  margin-top: 10px; padding-top: 10px;
+  border-top: ${border_width}px solid alpha($muted, ${divider_opacity});
+}
+.calc-panel .key-hint {
+  background: $overlay; color: $fg; font-size: ${text_caption}px;
+  border-radius: ${small_radius}px; padding: 2px 6px;
+}
+.calc-panel .key-action { color: $muted; font-size: ${text_caption}px; margin-right: 10px; }
