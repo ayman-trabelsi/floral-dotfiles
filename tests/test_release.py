@@ -35,3 +35,22 @@ class ReleaseTests(unittest.TestCase):
         result = subprocess.run([sys.executable, str(ROOT / '.github/scripts/check-docs.py')],
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+
+class PinnedInstallCommandTests(unittest.TestCase):
+    def test_release_command_pins_one_commit_for_download_and_checkout(self):
+        import subprocess
+        import tempfile
+        script = Path(__file__).resolve().parents[1] / '.github/scripts/release-command.sh'
+        with tempfile.TemporaryDirectory() as folder:
+            git = lambda *a: subprocess.run(['git', '-C', folder, *a], check=True, capture_output=True, text=True)
+            git('init', '-q')
+            git('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '--allow-empty', '-m', 'r')
+            git('tag', '-a', 'v9.9.9', '-m', 'v9.9.9')
+            commit = git('rev-parse', 'HEAD').stdout.strip()
+            out = subprocess.run(['bash', str(script), 'v9.9.9'], cwd=folder, capture_output=True, text=True,
+                                 check=True).stdout.strip()
+            self.assertEqual(out, 'bash <(curl -fsSL https://raw.githubusercontent.com/ayman-trabelsi/floral-dotfiles/'
+                                  f'{commit}/setup/bootstrap.sh) --commit {commit}')
+            self.assertNotEqual(subprocess.run(['bash', str(script), 'v0.0.0'], cwd=folder,
+                                               capture_output=True).returncode, 0)

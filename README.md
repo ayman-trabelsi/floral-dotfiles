@@ -101,11 +101,17 @@ other apps' settings stay where they are. Your keyboard layout, 12 or 24-hour cl
 home folder names are taken from your Arch install automatically (`floral region` shows
 what was found; Settings › Language & region changes the clock).
 
-**Prefer to look first?** Add `--dry-run` to list every folder that would move aside, without
-changing anything:
+**Prefer to look first?** Add `--dry-run` to see the whole plan without changing anything:
+the exact commit, the folders that would move aside, the packages to install or upgrade,
+the files replaced, the services enabled, the firewall choice and the login screen:
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/ayman-trabelsi/floral-dotfiles/main/setup/bootstrap.sh) --dry-run
 ```
+
+**Want a fixed version?** Each [release](https://github.com/ayman-trabelsi/floral-dotfiles/releases)
+has a pinned command that downloads the script from that release's commit and installs
+exactly that commit (`--commit <hash>`), so nothing pushed later changes what it runs.
+The command above picks the newest commit of `main` once and installs that one.
 
 <details>
 <summary><b>Or clone it yourself</b> </summary>
@@ -116,8 +122,9 @@ git clone https://github.com/ayman-trabelsi/floral-dotfiles.git
 bash floral-dotfiles/setup/install.sh
 ```
 
-`install.sh` notices Floral isn't set up yet, puts it in `~/.local/share/floral-dotfiles`
-(downloading from the same place you cloned from), and carries on with the install. You can
+`install.sh` notices Floral isn't set up yet, puts the commit you have checked out in
+`~/.local/share/floral-dotfiles` (updates later come from the same place you cloned from),
+and carries on with the install. You can
 delete the folder you cloned afterwards.
 
 </details>

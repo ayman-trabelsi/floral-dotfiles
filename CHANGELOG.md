@@ -24,6 +24,18 @@ entries itself.
   `floral firewall on`. Turning it on now keeps SSH reachable on the port sshd really
   uses (also with socket activation, or `--ssh-port PORT`), not only port 22, and changes
   nothing when that port can't be confirmed.
+- `--dry-run` shows the whole plan for a fresh PC too: bootstrap runs the downloaded
+  installer's own planner, so both list the commit, folders moved aside, packages to
+  install and upgrade, replaced files and where they are saved, services, firewall
+  choice and login screen.
+- Bootstrap checks everything before it moves a folder: the installer options, required
+  commands and the user service manager (`install.sh --preflight`). Each move is written
+  to a journal first; rerunning finishes a run that stopped, `--rollback` undoes it, and
+  `floral uninstall` finds every backup folder.
+- The one-command installer installs exactly the commit it showed, even if the branch
+  moves meanwhile. `--commit HASH` pins one commit (each release gets such a pinned
+  command), and running `install.sh` from your own clone installs the commit you have
+  checked out instead of downloading the newest one.
 
 ## 1.1.2 - 2026-12-14
 - README: shorter footer.

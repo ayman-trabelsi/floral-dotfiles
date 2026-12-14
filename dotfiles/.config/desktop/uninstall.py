@@ -48,7 +48,8 @@ def config_restore(backup, root, going):
             items.append(dict(path=str(rel), action='conflict', saved=str(saved)))
 
     for child in sorted(backup.iterdir()) if backup.is_dir() else ():
-        walk(Path(child.name))
+        if child.name != '.floral-moves':  # the move journal, not one of your folders
+            walk(Path(child.name))
     return items
 
 
@@ -102,16 +103,23 @@ def plan(root, home, state_home, run=_run):
                    {p.name for p in (root / 'systemd/user').glob('*.timer')} | set(EXTRA_UNITS))
     units = [u for u in units if u not in KEEP_ENABLED and not u.startswith('localsearch-')]
     state = Path(state_home) / 'dark-floral'
-    bootstrap_backup = None
+    # Bootstrap's backup comes first; reruns of install.sh that moved more add a line each.
     marker = home / '.floral-backup-path'
-    if marker.is_file():
-        candidate = Path(marker.read_text().strip())
-        bootstrap_backup = candidate if candidate.is_dir() else None
+    backups = [Path(line) for line in (marker.read_text().splitlines() if marker.is_file() else [])
+               if line.strip() and Path(line).is_dir()]
+    bootstrap_backup = backups[0] if backups else None
     places = [str(p) for p in originals.floral_places(root)]
     if clone and clone not in places:
         places.append(clone)
-    config = config_restore(bootstrap_backup, root, set(tops)) if bootstrap_backup else []
+    config, planned = [], set()
+    for backup in backups:
+        for item in config_restore(backup, root, set(tops)):
+            if item['path'] in planned or any(item['path'].startswith(p + '/') for p in planned):
+                item['action'] = 'conflict'  # an earlier backup already puts this back
+            planned.add(item['path'])
+            config.append(item)
     return dict(root=str(root), units=units, move=tops, clone=clone, bootstrap_backup=str(bootstrap_backup or ''),
+                backups=[str(b) for b in backups],
                 record=str(originals.folder(state)), config=config, places=places,
                 home=home_restore(root, home, state, places))
 
@@ -125,7 +133,8 @@ def describe(p):
     config = p.get('config', [])
     if p['bootstrap_backup']:
         restore = [c for c in config if c['action'] == 'restore']
-        lines.append(f"3. Put back {len(restore)} entries bootstrap moved aside, from {p['bootstrap_backup']}"
+        lines.append(f"3. Put back {len(restore)} entries Floral moved aside, from "
+                     + ', '.join(p.get('backups') or [p['bootstrap_backup']])
                      + (': ' + ', '.join(c['path'] for c in restore) if restore else ''))
     else:
         lines.append('3. No bootstrap backup found: ~/.config keeps only your other apps.')

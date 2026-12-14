@@ -30,6 +30,7 @@ all_args=("$@")
 use_aur=false
 login=auto  # sddm, console, or keep (another display manager is in use)
 dry_run=false
+preflight_only=false
 firewall=false
 keyboard=()
 profile=()
@@ -38,6 +39,7 @@ while (( $# )); do
     --help|-h) usage; exit 0 ;;
     --aur) use_aur=true; shift ;;
     --dry-run|-n) dry_run=true; shift ;;
+    --preflight) preflight_only=true; shift ;;  # bootstrap.sh: check everything, change nothing
     --enable-sddm) login=sddm; shift ;;  # the default now; kept for old commands
     --no-sddm) login=console; shift ;;
     --firewall) firewall=true; shift ;;
@@ -57,27 +59,35 @@ src=$repo/dotfiles/.config
 cfg=$HOME/.config
 [[ ${XDG_CONFIG_HOME:-$HOME/.config} == "$HOME/.config" ]] || { echo 'This setup requires the default XDG_CONFIG_HOME (~/.config).' >&2; exit 1; }
 [[ -f $src/desktop/floral ]] || { echo "$repo is not a Floral clone (no dotfiles/.config)." >&2; exit 1; }
-if [[ $(realpath "$cfg/desktop" 2>/dev/null) != "$src/desktop" ]]; then
+linked=true
+[[ $(realpath "$cfg/desktop" 2>/dev/null) == "$src/desktop" ]] || linked=false
+if ! $linked && ! $preflight_only; then
   installed=$HOME/.local/share/floral-dotfiles
   if [[ $repo != "$(realpath -m "$installed")" && -f $installed/setup/install.sh \
         && $(realpath "$cfg/desktop" 2>/dev/null) == "$(realpath -m "$installed/dotfiles/.config/desktop")" ]]; then
     echo "Floral is installed in $installed; running the installer from there."
     exec bash "$installed/setup/install.sh" "${all_args[@]}"
   fi
-  # A fresh copy (for example cloned to ~/floral-dotfiles): set Floral up first.
-  # bootstrap.sh downloads from this copy's origin, links it and comes back here.
-  echo "Floral is not set up in $cfg yet; running setup/bootstrap.sh first."
-  exec bash "$repo/setup/bootstrap.sh" "${all_args[@]}"
+  if ! $dry_run; then
+    # A fresh copy (for example cloned to ~/floral-dotfiles): set Floral up first.
+    # bootstrap.sh installs this copy's own commit, links it and comes back here.
+    echo "Floral is not set up in $cfg yet; running setup/bootstrap.sh first."
+    exec bash "$repo/setup/bootstrap.sh" "${all_args[@]}"
+  fi
+  # A dry run from a copy that isn't set up yet plans the whole install from this copy.
 fi
+
+# Preflight: everything below only reads. It runs before bootstrap.sh moves a single file
+# (--preflight), before a dry run plans, and before the install changes anything.
 for tool in sudo pacman git systemctl; do
   command -v "$tool" >/dev/null || { echo "Required command missing: $tool" >&2; exit 1; }
 done
-[[ $(git -C "$repo" rev-parse --show-toplevel) == "$repo" ]] || { echo "$repo must be a Git clone of Floral." >&2; exit 1; }
-cd "$cfg"
-# Everything below goes through ~/.config, so personal and generated files land where apps read them.
-root=$cfg
+[[ $(git -C "$repo" rev-parse --show-toplevel 2>/dev/null) == "$repo" ]] || { echo "$repo must be a Git clone of Floral." >&2; exit 1; }
 # Fail before package installation if the installed OS has no user service manager.
-systemctl --user show-environment >/dev/null
+systemctl --user show-environment >/dev/null || {
+  echo 'No systemd user service manager is running for you (systemctl --user failed).' >&2
+  echo 'Run this from a normal login on the installed system, not from a chroot or the live installer.' >&2
+  exit 1; }
 if $use_aur && ! command -v yay >/dev/null; then
   echo '--aur requires yay. Review the AUR setup instructions in README.md first.' >&2
   exit 1
@@ -94,11 +104,19 @@ case "$manager" in
     [[ $login == console ]] || login=keep ;;
 esac
 [[ $login != auto ]] || login=sddm
+if $preflight_only; then
+  echo 'Preflight passed: the options are valid and this system can run the installer.'
+  exit 0
+fi
+
+# Everything below goes through ~/.config, so personal and generated files land where apps read them.
+if $linked; then root=$cfg; else root=$src; fi
+cd "$root"
 trap 'echo "Installation stopped at line $LINENO. Fix the reported error before rerunning; existing backups are retained." >&2' ERR
 
 # One list for install.sh and floral update: desktop/packages.txt ([core] and [extras]).
 # Other sections are opt-in modules, installed by `floral module enable NAME`.
-mapfile -t PKGS < <(sed -e 's/#.*//' "$root/desktop/packages.txt" \
+mapfile -t PKGS < <(sed -e 's/#.*//' "$src/desktop/packages.txt" \
   | awk '/^\[/ { keep = ($0 == "[core]" || $0 == "[extras]"); next } keep' | tr -s ' \t' '\n' | grep .)
 AUR_PKGS=(wl-screenrec xdg-desktop-portal-luminous blesh zen-browser-bin)
 
@@ -113,8 +131,16 @@ if $dry_run; then
   plan_args=("${keyboard[@]}")
   $use_aur && plan_args+=(--aur)
   $firewall && plan_args+=(--firewall)
-  plan_args+=(--login "$login" --display-manager "$manager")
-  exec python "$root/desktop/install_plan.py" "${plan_args[@]}" --packages "${PKGS[@]}" \
+  plan_args+=(--login "$login" --display-manager "$manager" --source "$src" --config "$cfg")
+  revision="$(git -C "$repo" rev-parse HEAD) ($(git -C "$repo" rev-parse --abbrev-ref HEAD) of $(git -C "$repo" remote get-url origin 2>/dev/null || echo "$repo"))"
+  plan_args+=(--revision "${FLORAL_PLAN_REVISION:-$revision}")
+  [[ -z ${FLORAL_PLAN_CLONE:-} ]] || plan_args+=(--clone "$FLORAL_PLAN_CLONE")
+  if ! command -v python >/dev/null; then
+    echo 'Dry run: nothing was changed. Python is not installed yet, so only the folder list is shown.'
+    echo 'For the full plan (packages, services, firewall, login): sudo pacman -S --needed python'
+    exit 0
+  fi
+  exec python "$src/desktop/install_plan.py" "${plan_args[@]}" --packages "${PKGS[@]}" \
     --aur-packages "${AUR_PKGS[@]}" --units "${USER_UNITS[@]}"
 fi
 

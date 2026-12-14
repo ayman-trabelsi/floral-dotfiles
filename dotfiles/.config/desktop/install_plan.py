@@ -1,22 +1,23 @@
 #!/usr/bin/env python3
-"""What install.sh would do on this machine, without changing anything (install.sh --dry-run).
+"""What bootstrap.sh and install.sh would do on this machine, without changing anything.
 
 Usage: install_plan.py [--aur] [--firewall] [--login sddm|console|keep] [--display-manager UNIT]
-                       [--keyboard LAYOUT] [--packages P...]
-                       [--aur-packages P...] [--units U...]
-install.sh passes its own package and unit lists, so the plan and the install never differ.
+                       [--keyboard LAYOUT] [--source DIR] [--config DIR] [--revision TEXT]
+                       [--clone DIR] [--packages P...] [--aur-packages P...] [--units U...]
+install.sh --dry-run passes its own package and unit lists, so the plan and the install never
+differ; bootstrap.sh --dry-run runs that same install.sh from the revision it would install.
+Only read-only commands run here (pacman -T, checkupdates, systemctl is-enabled/is-active).
 """
 import argparse
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
 
 from floral_paths import CONFIG as ROOT  # ~/.config, through Floral's links
-HOME_LINKS = {  # what setup_desktop.py links in your home folder, and from where
-    '.bashrc': 'bash/bashrc', '.bash_profile': 'bash/bash_profile',
-    '.local/bin/theme-switch': 'themes/theme-switch', '.local/bin/floral': 'desktop/floral',
-}
+import links
+import originals
 
 
 def _run(args):
@@ -36,28 +37,50 @@ def missing_packages(packages, run=_run):
     return [p for p in result.stdout.split() if p]
 
 
-def new_settings_files(root):
+def where(source, config, rel):
+    """Where rel ends up once Floral is linked: in the clone for Floral's folders, else in ~/.config."""
+    rel = Path(rel)
+    tops = set(links.entries(source))
+    return (Path(source) if rel.parts[0] in tops else Path(config)) / rel
+
+
+def new_settings_files(source, config=None):
     """Personal files that would be seeded from desktop/defaults/ (existing ones are kept)."""
-    source = Path(root) / 'desktop/defaults'
-    return sorted(str(t.relative_to(source)) for t in source.rglob('*')
-                  if t.is_file() and not (Path(root) / t.relative_to(source)).exists())
+    config = config or source
+    defaults = Path(source) / 'desktop/defaults'
+    return sorted(str(t.relative_to(defaults)) for t in defaults.rglob('*')
+                  if t.is_file() and not where(source, config, t.relative_to(defaults)).exists())
 
 
-def replaced_home_files(root, home):
+def moved_folders(source, config):
+    """Entries in ~/.config that linking Floral moves to ~/floral-backup-<date>/ first."""
+    moved = []
+    for name in links.entries(source):
+        dest = Path(config) / name
+        if os.path.lexists(dest) and not links.points_to(dest, Path(source) / name):
+            moved.append(name)
+    return moved
+
+
+def replaced_home_files(source, home):
     """Files in your home folder that would be replaced by links into ~/.config (backed up first)."""
     replaced = []
-    links = dict(HOME_LINKS)
-    links.update({f'.local/share/applications/{p.name}': f'desktop-overrides/{p.name}'
-                  for p in (Path(root) / 'desktop-overrides').glob('*.desktop')})
-    links.update({f'.local/share/dbus-1/services/{p.name}': f'desktop/dbus/{p.name}'
-                  for p in (Path(root) / 'desktop/dbus').glob('*.service')})
-    for name, source in sorted(links.items()):
+    for name, rel in sorted(originals.managed_home(source).items()):
         target = Path(home) / name
-        if target.is_symlink() and target.resolve() == (Path(root) / source).resolve():
+        if target.is_symlink() and target.resolve() == (Path(source) / rel).resolve():
             continue
         if target.exists() or target.is_symlink():
             replaced.append(name)
     return replaced
+
+
+def upgrades(run=_run):
+    """Installed packages with a newer version in the repositories (checkupdates, a temporary
+    database copy), or None when checkupdates is not available."""
+    result = run(['checkupdates'])
+    if result is None or result.returncode not in (0, 2):
+        return None
+    return [line.split()[0] for line in result.stdout.splitlines() if line.strip()]
 
 
 def units_to_enable(units, run=_run, scope='--user'):
@@ -76,15 +99,34 @@ def active(units, run=_run):
 
 
 def plan(root, home, args, run=_run):
-    """[(heading, [lines])] describing every change install.sh would make."""
-    root, home = Path(root), Path(home)
+    """[(heading, [lines])] describing every change bootstrap.sh and install.sh would make."""
+    home = Path(home)
+    source = Path(getattr(args, 'source', None) or root)
+    config = Path(getattr(args, 'config', None) or root)
     sections = []
+    revision = getattr(args, 'revision', None)
+    clone = getattr(args, 'clone', None)
+    if revision or clone:
+        lines = [f'Revision: {revision}'] if revision else []
+        if clone:
+            lines.append(f'Downloaded to {clone} (only this commit).')
+        sections.append(('Source', lines))
+    moved = moved_folders(source, config)
+    sections.append(('Folders in ~/.config moved to ~/floral-backup-<date>/ and replaced by links into Floral',
+                     moved or ['None: no folder Floral ships is in the way.']))
     missing = missing_packages(args.packages, run)
     if missing is None:
         lines = ['pacman is not available here, so the missing packages cannot be listed.']
     else:
         lines = ([f'{len(missing)} to install: ' + ' '.join(missing)] if missing else ['All are installed already.'])
-    lines.append('pacman -Syu also upgrades the packages you already have, in the same step.')
+    newer = upgrades(run)
+    if newer:
+        lines.append(f'{len(newer)} installed packages are upgraded in the same step: ' + ' '.join(newer))
+    elif newer == []:
+        lines.append('No installed package has an upgrade waiting.')
+    else:
+        lines.append('pacman -Syu also upgrades the packages you already have, in the same step '
+                     '(install pacman-contrib to list them here).')
     sections.append(('Packages (sudo pacman -Syu --needed)', lines))
     if args.aur:
         aur = missing_packages(args.aur_packages, run) or []
@@ -92,12 +134,12 @@ def plan(root, home, args, run=_run):
     else:
         sections.append(('AUR packages', ['Skipped (add --aur to install: ' + ' '.join(args.aur_packages) + ').']))
 
-    seeded = new_settings_files(root)
+    seeded = new_settings_files(source, config)
     sections.append(('Settings files created from desktop/defaults/',
                      seeded or ['None: every one exists already, and existing files are never replaced.']))
-    replaced = replaced_home_files(root, home)
+    replaced = replaced_home_files(source, home)
     sections.append(('Files in your home folder replaced by links into ~/.config',
-                     [f'~/{name} (a copy goes to the install backup first)' for name in replaced] or ['None.']))
+                     [f'~/{name} (saved first, and put back by floral uninstall)' for name in replaced] or ['None.']))
     adapted = ['hypr/hyprpaper.conf, waypaper/config.ini and hypr/settings/appearance.json get a wallpaper '
                'that exists on this machine, only where theirs is missing.',
                'uwsm/env-hyprland gets ~/.local/bin on PATH, a cursor theme and GPU variables if missing.',
@@ -131,8 +173,9 @@ def plan(root, home, args, run=_run):
                       'Undo: floral firewall off.')
     system.append(login_line(args.login, args.display_manager))
     sections.append(('System services (sudo)', system))
-    sections.append(('Backups', ['Every file Floral manages is copied first to '
-                                 '~/.local/state/dark-floral/install-*/. To undo it all later: floral uninstall.']))
+    sections.append(('Backups', ['Every file Floral manages is copied first to ~/.local/state/dark-floral/install-*/, '
+                                 'and the originals of home files to ~/.local/state/dark-floral/originals/. '
+                                 'To undo it all later: floral uninstall.']))
     return sections
 
 
@@ -147,12 +190,12 @@ def login_line(login, manager=''):
 
 
 def describe(sections):
-    out = ['Dry run: nothing was changed. install.sh would do this:', '']
+    out = ['Dry run: nothing was changed. Installing Floral would do this:', '']
     for heading, lines in sections:
         out.append(heading)
         out += [f'  - {line}' for line in lines]
         out.append('')
-    out.append('Run install.sh again without --dry-run to do it.')
+    out.append('Run the same command again without --dry-run to do it.')
     return '\n'.join(out)
 
 
@@ -163,6 +206,10 @@ def main(argv=None):
     parser.add_argument('--display-manager', default='')
     parser.add_argument('--keyboard')
     parser.add_argument('--firewall', action='store_true')
+    parser.add_argument('--source', help="Floral's tracked folder (<clone>/dotfiles/.config)")
+    parser.add_argument('--config', help='The folder apps read (~/.config)')
+    parser.add_argument('--revision', help='The commit that would be installed, as text for the plan')
+    parser.add_argument('--clone', help='Where bootstrap.sh would put the clone')
     parser.add_argument('--packages', nargs='*', default=[])
     parser.add_argument('--aur-packages', nargs='*', default=[])
     parser.add_argument('--units', nargs='*', default=[])
