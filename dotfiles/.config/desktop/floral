@@ -242,6 +242,8 @@ def main():
     wall = commands.add_parser('firewall', help='ufw firewall (deny incoming, allow outgoing): on, off or status')
     wall.add_argument('action', nargs='?', default='status', choices=('on', 'off', 'status'))
     wall.add_argument('--yes', action='store_true', help='Do not ask first')
+    wall.add_argument('--ssh-port', type=int, action='append', default=[], metavar='PORT',
+                      help='With on: keep this SSH port reachable instead of reading it from sshd')
     sleep = commands.add_parser('hibernate', help='Suspend then hibernate on battery: on, off or status')
     sleep.add_argument('action', nargs='?', default='status', choices=('on', 'off', 'status'))
     sleep.add_argument('--yes', action='store_true', help='With on: do not ask first')
@@ -379,6 +381,8 @@ def main():
             print('Cancelled; nothing changed.')
             return 1
         folder = uninstall.apply(steps, Path.home())
+        if (folder / 'conflicts.txt').is_file():
+            print((folder / 'conflicts.txt').read_text().rstrip())
         print(f'Done. Floral moved to {folder}. Pick your previous desktop session at login.')
         return 0
     if args.command == 'text-size':
@@ -504,12 +508,21 @@ def firewall_command(args, parser):
         print('Another firewall is already active (' + ', '.join(current['others']) + '); '
               'two at once fight over the same rules. Disable it first.', file=sys.stderr)
         return 1
-    steps = firewall.on_commands(current) if args.action == 'on' else firewall.off_commands()
+    ports = []
+    if args.action == 'on':
+        if (current['ssh'] or current['ssh_enabled']) and not args.ssh_port:
+            subprocess.run(['sudo', '-v'])  # sshd -T needs root; ask for the password once, here
+        try:
+            ports = firewall.ssh_ports(read_output, current, args.ssh_port)
+        except firewall.FirewallError as error:
+            print(f'Firewall not changed: {error}', file=sys.stderr)
+            return 1
+    steps = firewall.on_commands(current, ports) if args.action == 'on' else firewall.off_commands()
     print('These commands run (sudo asks for your password):')
     for step in steps:
         print('  ' + step)
-    if current['ssh'] and args.action == 'on':
-        print('sshd is running, so SSH stays reachable (rate-limited).')
+    if ports:
+        print('SSH stays reachable (rate-limited) on port ' + ', '.join(map(str, ports)) + '.')
     if not args.yes:
         if not sys.stdin.isatty():
             parser.error('Not a terminal: rerun with --yes.')

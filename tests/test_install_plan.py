@@ -8,8 +8,13 @@ import unittest
 import install_plan
 
 
-def fake(installed=(), enabled=(), running=()):
+def fake(installed=(), enabled=(), running=(), upgradable=None):
     def run(args):
+        if args == ['checkupdates']:
+            if upgradable is None:
+                return None  # not installed
+            return subprocess.CompletedProcess(args, 0 if upgradable else 2,
+                                               ''.join(f'{p} 1-1 -> 2-1\n' for p in upgradable), '')
         if args[:2] == ['pacman', '-T']:
             missing = [p for p in args[2:] if p not in installed]
             return subprocess.CompletedProcess(args, 127 if missing else 0, '\n'.join(missing) + '\n', '')
@@ -22,7 +27,7 @@ def fake(installed=(), enabled=(), running=()):
 
 
 def args(**extra):
-    values = dict(aur=False, login='sddm', display_manager='', keyboard=None, packages=['git', 'kitty'],
+    values = dict(aur=False, firewall=False, login='sddm', display_manager='', keyboard=None, packages=['git', 'kitty'],
                   aur_packages=['waypaper'], units=['waybar.service', 'swaync.service'])
     values.update(extra)
     return Namespace(**values)
@@ -54,6 +59,31 @@ class InstallPlanTests(unittest.TestCase):
         self.assertEqual(units, ['swaync.service'])
         self.assertIn('Skipped', plan['AUR packages'][0])
 
+    def test_upgrades_are_listed_when_checkupdates_is_there(self):
+        plan = self.sections(fake(upgradable=['linux', 'mesa']))
+        self.assertIn('2 installed packages are upgraded in the same step: linux mesa',
+                      plan['Packages (sudo pacman -Syu --needed)'])
+        plan = self.sections(fake(upgradable=[]))
+        self.assertIn('No installed package has an upgrade waiting.', plan['Packages (sudo pacman -Syu --needed)'])
+
+    def test_a_fresh_home_plans_the_folders_moved_and_the_revision(self):
+        source = self.root
+        subprocess.run(['git', 'init', '-q', str(source)], check=True)
+        subprocess.run(['git', '-C', str(source), 'add', '.'], check=True)
+        subprocess.run(['git', '-C', str(source), '-c', 'user.name=t', '-c', 'user.email=t@example.invalid',
+                        'commit', '-qm', 'x'], check=True)
+        config = self.home / '.config'
+        (config / 'hypr').mkdir(parents=True)
+        (config / 'hypr/mine.conf').write_text('old')
+        (config / 'Code').mkdir()
+        plan = dict(install_plan.plan(source, self.home, args(source=source, config=config, revision='abc (main)',
+                                                              clone='/x'), fake()))
+        self.assertEqual(plan['Source'], ['Revision: abc (main)', 'Downloaded to /x (only this commit).'])
+        self.assertEqual(plan['Folders in ~/.config moved to ~/floral-backup-<date>/ and replaced by links into Floral'],
+                         ['hypr'])
+        # hypr/monitors.lua already exists in the clone, so only waybar/config is new.
+        self.assertEqual(plan['Settings files created from desktop/defaults/'], ['waybar/config'])
+
     def test_pacman_missing_does_not_crash(self):
         run = fake()
         plan = install_plan.plan(self.root, self.home, args(),
@@ -70,13 +100,17 @@ class InstallPlanTests(unittest.TestCase):
         self.assertTrue(replaced[0].startswith('~/.bashrc'))
 
     def test_system_services_respect_other_network_and_firewall(self):
-        plan = self.sections(fake(running={'dhcpcd.service', 'nftables.service'}))
+        plan = self.sections(fake(running={'dhcpcd.service', 'nftables.service'}), firewall=True)
         system = plan['System services (sudo)']
         self.assertIn('NetworkManager: not enabled, because dhcpcd.service is active.', system)
         self.assertIn('Firewall: left alone, because nftables.service is active.', system)
         self.assertTrue(any(line.startswith('Login: SDDM enabled') for line in system))
-        ssh = self.sections(fake(running={'sshd.service'}))['System services (sudo)']
+        ssh = self.sections(fake(running={'sshd.service'}), firewall=True)['System services (sudo)']
         self.assertTrue(any('SSH stays reachable' in line for line in ssh))
+
+    def test_the_firewall_is_left_alone_unless_asked(self):
+        system = self.sections(fake())['System services (sudo)']
+        self.assertIn('Firewall: left as it is (add --firewall to turn on ufw).', system)
 
     def test_login_follows_the_choice_and_an_existing_display_manager(self):
         console = self.sections(fake(), login='console')['System services (sudo)']

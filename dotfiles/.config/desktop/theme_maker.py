@@ -191,6 +191,23 @@ def personal(root):
                   if path.is_dir() and path.name not in SHIPPED and (path / 'theme.json').is_file())
 
 
+def theme_files(root):
+    """Every file that makes up your own themes, relative to root: metadata, palette, terminal
+    colors and a supported wallpaper. Themes in a linked folder are left out (backups never
+    follow links). Recovery archives use this so a restore brings each theme back whole."""
+    names = []
+    for slug in personal(root):
+        folder = Path(root) / 'themes' / slug
+        if folder.is_symlink():
+            continue
+        for name in ('theme.json', 'colors.conf', 'kitty.conf'):
+            if (folder / name).is_file() or (folder / name).is_symlink():
+                names.append(f'themes/{slug}/{name}')
+        names += [f'themes/{slug}/{p.name}' for p in sorted(folder.glob('wallpaper.*'))
+                  if p.suffix.lower().lstrip('.') in IMAGE_TYPES and (p.is_file() or p.is_symlink())]
+    return names
+
+
 def free_slug(root, slug):
     """slug, or slug-2, slug-3... when a theme (shipped or yours) already has it."""
     themes = Path(root) / 'themes'

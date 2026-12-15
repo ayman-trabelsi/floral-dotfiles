@@ -42,6 +42,9 @@ def archive_config(root, destination, files):
                     'fastfetch/artwork-prompt.txt', 'hypr/custom/*.lua', 'xpad/content-*', 'xpad/info-*',
                     'systemd/user/workmanager-*', 'nwg-displays/profiles/*.json'):
         private.extend(str(p.relative_to(root)) for p in root.glob(pattern) if p.is_file() or p.is_symlink())
+    # Your own themes are ignored by Git, so the file list from Git misses them.
+    from theme_maker import theme_files
+    private += theme_files(root)
     names = sorted(set(files) | set(extras) | set(private))
     for name in names:
         path = Path(name)

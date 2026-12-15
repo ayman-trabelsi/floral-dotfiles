@@ -81,16 +81,33 @@ bash <(curl -fsSL https://raw.githubusercontent.com/ayman-trabelsi/floral-dotfil
 The second command does steps 2 and 3 in one go: after linking it runs the installer
 (step 3) itself. Options for the installer (`--keyboard fr`, `--aur`…) can be added after
 it. To read the script first, download it with `curl -fsSLO` and open it in `less`.
-`--no-install` stops after linking, `--branch NAME` picks a branch and `--url URL` a fork.
-Nothing else needs typing: without `--url` it downloads the official repository.
+`--no-install` stops after linking, `--branch NAME` picks a branch, `--url URL` a fork and
+`--commit HASH` one exact commit. Nothing else needs typing: without `--url` it downloads
+the official repository.
 
-From a clone you made yourself (for example while the repository is private), run
-`bash floral-dotfiles/setup/install.sh`: it runs bootstrap first, downloading from the
-same place you cloned from, then continues with the install. A clone made straight into
-`~/.local/share/floral-dotfiles` is used as it is.
+Bootstrap picks one commit at the start (the newest of the branch, or the one you name),
+shows it, and installs exactly that commit even if the branch moves while it runs. Each
+release's notes carry a pinned command that downloads `bootstrap.sh` from the release
+commit too (maintainers: `.github/scripts/release-command.sh vX.Y.Z` prints it).
 
-`--dry-run` downloads Floral to a temporary folder, lists the folders in `~/.config`
-that would be moved to the backup, and changes nothing.
+Before it moves anything, bootstrap runs the downloaded installer's checks
+(`install.sh --preflight`): your options, the required commands, a running systemd user
+manager, yay for `--aur` and the display manager. If one fails, nothing in your home folder
+has changed. Each folder it then moves is written to a journal
+(`~/floral-backup-<date>/.floral-moves`) before the move, so if a run stops halfway, running
+the same command again finishes it with the same backup, and `bootstrap.sh --rollback`
+removes its links and puts your folders back.
+
+From a clone you made yourself, run `bash floral-dotfiles/setup/install.sh`: it runs
+bootstrap first, installing the commit that clone has checked out (updates later come
+from the same place you cloned from), then continues with the install. A clone made
+straight into `~/.local/share/floral-dotfiles` is used as it is.
+
+`--dry-run` downloads that commit to a temporary folder and runs its installer's own
+planner, the same one as `install.sh --dry-run`: the commit, the folders in `~/.config`
+moved to the backup, the packages installed and upgraded, the settings files created,
+the home files replaced (and where they are saved), the user and system services, the
+firewall choice and the login screen. Nothing is changed and sudo is never asked for.
 
 It downloads only the latest version, not the whole Git history, which keeps the
 download small. Run `git -C ~/.local/share/floral-dotfiles fetch --unshallow` if you ever
@@ -113,9 +130,10 @@ machine first, without changing anything or asking for sudo:
 bash ~/.local/share/floral-dotfiles/setup/install.sh --dry-run
 ```
 
-It lists the packages still missing, the settings files it would create, the files in
-your home folder it would replace with links (each one is backed up first), the user
-and system services it would enable, and where the backup goes. Add the same options
+It lists the commit, the packages still missing and the ones `pacman -Syu` would upgrade
+(with `pacman-contrib` installed), the settings files it would create, the files in your
+home folder it would replace with links (each one is saved first), the user and system
+services it would enable, the firewall choice, the login screen and where the backup goes. Add the same options
 you plan to use (`--aur`, `--keyboard fr`, `--no-sddm`) to see their effect. Then,
 for the official-repository desktop:
 
@@ -176,6 +194,7 @@ Options:
 | `--keyboard us` | Set an XKB layout explicitly; omit it to use the PC's layout from the Arch install on a fresh install (or `us`), and keep an existing layout on reruns |
 | `--aur` | Install optional AUR features using an already installed yay; missing yay stops setup before package changes |
 | `--no-sddm` | Skip the login screen: Hyprland starts after a text login on tty1 |
+| `--firewall` | Also turn on ufw (`floral firewall on`); without it the firewall is not changed |
 | `--help` | Show usage without changing the system |
 
 To include all optional desktop features, use this
@@ -698,9 +717,14 @@ low-battery guard hibernates at 5% instead of suspending.
 
 ### Firewall
 
-Floral turns on ufw at install: incoming connections are refused and outgoing ones allowed,
-so a service you start by accident (a dev server, file sharing) is not reachable from café
-or hotel Wi-Fi. When sshd runs, SSH stays reachable (rate-limited). `floral firewall status`
+`floral firewall on` (or `install.sh --firewall`) turns on ufw: incoming connections are
+refused and outgoing ones allowed, so a service you start by accident (a dev server, file
+sharing) is not reachable from café or hotel Wi-Fi. The installer leaves the firewall as it
+is unless you add `--firewall`. When SSH runs or is enabled, it stays reachable
+(rate-limited) on the port it really uses: Floral reads it from `sshd -T` or from an ssh
+socket unit (socket activation) and checks with `ss` that something listens there. If the
+port can't be confirmed, nothing changes; name it with `floral firewall on --ssh-port 2222`.
+`floral firewall status`
 shows the state, `floral firewall on|off` changes it, and `floral doctor` warns while no
 firewall is on. To let something in: `sudo ufw allow 1714:1764/udp` (KDE Connect) or
 `sudo ufw allow 53317` (LocalSend). If firewalld or nftables already runs, Floral leaves it alone.
@@ -831,7 +855,10 @@ TTY with Hyprland logged out, `floral uninstall --apply` (it asks you to type
 "remove floral") disables Floral's user units, moves every Floral file and `.git`
 out of `~/.config` to `~/floral-removed-<time>/` (nothing is deleted), restores the
 folders bootstrap replaced and your original `.bashrc`/`.bash_profile`, and removes
-Floral's command links. Audio units stay enabled. It does not uninstall packages
+Floral's command links. The originals come from the first install, even after you
+reinstalled (`~/.local/state/dark-floral/originals/` keeps them). A file you changed
+after installing is never overwritten: the plan lists it as a conflict, your version
+stays, and the saved original stays where the plan says. Audio units stay enabled. It does not uninstall packages
 or change networking or the display manager. `desktop/uninstall.py` documents
 each step if you prefer to do it by hand.
 

@@ -9,9 +9,33 @@ to see what changed after a given version. `floral update --apply` prints the ne
 entries itself.
 
 ## Unreleased
-- Compress in Thunar's right-click menu: files and folders become a `.zip` next to them.
-  `floral update` adds it once (migration 33); remove it in Thunar's custom actions if you
-  don't want it.
+- Uninstall puts back what was there before the first install, even after a reinstall:
+  the installer now keeps each home file's original (or notes that there was none) once,
+  in `~/.local/state/dark-floral/originals/`. Older installs are recovered from their
+  first backup, and a saved link that would point into the removed Floral is reported
+  instead of restored.
+- Uninstall no longer overwrites settings you changed after installing. It plans every
+  restore first; where a newer file is in the way it stays, and the preview names the
+  saved original next to it.
+- `floral update`'s recovery point now keeps your own themes whole: each theme's
+  `theme.json`, palette, terminal colors and wallpaper go into `config.tar`, so a theme
+  extracted from it loads with its own settings again. Older recovery points still work.
+- The installer no longer changes the firewall unless you add `--firewall`, which runs
+  `floral firewall on`. Turning it on now keeps SSH reachable on the port sshd really
+  uses (also with socket activation, or `--ssh-port PORT`), not only port 22, and changes
+  nothing when that port can't be confirmed.
+- `--dry-run` shows the whole plan for a fresh PC too: bootstrap runs the downloaded
+  installer's own planner, so both list the commit, folders moved aside, packages to
+  install and upgrade, replaced files and where they are saved, services, firewall
+  choice and login screen.
+- Bootstrap checks everything before it moves a folder: the installer options, required
+  commands and the user service manager (`install.sh --preflight`). Each move is written
+  to a journal first; rerunning finishes a run that stopped, `--rollback` undoes it, and
+  `floral uninstall` finds every backup folder.
+- The one-command installer installs exactly the commit it showed, even if the branch
+  moves meanwhile. `--commit HASH` pins one commit (each release gets such a pinned
+  command), and running `install.sh` from your own clone installs the commit you have
+  checked out instead of downloading the newest one.
 
 ## 1.1.2 - 2026-12-14
 - README: shorter footer.

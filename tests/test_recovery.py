@@ -71,3 +71,34 @@ class LocalAssetBackupTests(unittest.TestCase):
                 for name in names:
                     self.assertEqual(archive.extractfile('config/'+name).read(),b'private local fixture')
             for name in names:self.assertEqual((root/name).read_bytes(),b'private local fixture')
+
+
+class PersonalThemeBackupTests(unittest.TestCase):
+    def test_a_personal_theme_comes_back_whole_from_a_recovery_archive(self):
+        import theme_maker as maker
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            root = base / '.config'
+            (root / 'themes').mkdir(parents=True)
+            picture = base / 'mine.png'
+            picture.write_bytes(b'\x89PNG wallpaper')
+            colors = maker.from_accent('#4fa3a5')
+            slug = maker.create(root, 'Sea Glass', colors, picture, 'my own', corners='round',
+                                font='Inter', terminal='wallpaper')
+            (root / 'themes/linked').symlink_to(root / 'themes' / slug)  # never followed
+            archive_config(root, base / 'config.tar', [])
+            staging = base / 'staging'
+            staging.mkdir()
+            with tarfile.open(base / 'config.tar') as archive:
+                names = archive.getnames()
+                archive.extractall(staging, filter='tar')
+            for name in ('theme.json', 'colors.conf', 'kitty.conf', 'wallpaper.png'):
+                self.assertIn(f'config/themes/{slug}/{name}', names)
+            self.assertFalse(any('themes/linked' in n for n in names))
+            restored = maker.load(staging / 'config', slug)
+            self.assertEqual(restored['colors'], maker.load(root, slug)['colors'])
+            self.assertEqual((restored['name'], restored['corners'], restored['font'], restored['terminal']),
+                             ('Sea Glass', 'round', 'Inter', 'wallpaper'))
+            self.assertEqual(Path(restored['wallpaper']).read_bytes(), b'\x89PNG wallpaper')
+            self.assertEqual((staging / f'config/themes/{slug}/kitty.conf').read_text(),
+                             (root / f'themes/{slug}/kitty.conf').read_text())
