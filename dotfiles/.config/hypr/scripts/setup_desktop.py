@@ -20,6 +20,7 @@ import machine
 import modules
 import originals
 import region
+import thunar_actions
 
 
 def system_layout():
@@ -181,6 +182,7 @@ def prepare(root, home, state, keyboard=None, luminous=False, profile=None, sys_
     # Opt-in extras (floral module): only installed ones are switched on by default.
     modules.apply(root, home, {'XDG_STATE_HOME': str(state.parent), 'HOME': str(home)})
     autostart.hide_duplicates(root)
+    thunar_actions.add(root)  # Compress in the Files right-click menu
     (state/'prepared').touch()
 
 
