@@ -47,6 +47,8 @@ with a single cross-fade: bar, dock, launcher, notifications, lock screen, termi
 
 <p align="center"><img src="docs/screenshots/gallery.png" alt="Theme gallery" width="80%"><br><sub><b>Gallery</b> (<kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd>): themes, wallpapers and top bar layouts</sub></p>
 
+<p align="center"><b><a href="docs/SCREENSHOTS.md">See every part up close →</a></b></p>
+
 <!-- More of the desktop: remove these comment markers once the pictures exist (see docs/screenshots/README.md).
 <table>
 <tr>
