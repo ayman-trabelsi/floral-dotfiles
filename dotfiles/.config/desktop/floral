@@ -219,7 +219,7 @@ def main():
     motion_cmd = commands.add_parser('motion', help='Workspace switch slide|vertical|fade, window opening pop|slide|fade')
     motion_cmd.add_argument('setting', nargs='?', choices=('workspaces', 'windows'))
     motion_cmd.add_argument('value', nargs='?')
-    commands.add_parser('widgets', help='Desktop widgets: on|off, edit, or NAME on|off (clock, music, system, note)'
+    commands.add_parser('widgets', help='Desktop widgets: on|off, edit, NAME on|off, note TEXT, quote, city NAME, units celsius|fahrenheit'
                         ).add_argument('words', nargs='*', metavar='on|off|edit|NAME on|off')
     commands.add_parser('theme', help='Your own themes: new (opens the maker), edit NAME, new NAME --wallpaper IMG, list, export, import, delete'
                         ).add_argument('words', nargs=argparse.REMAINDER)

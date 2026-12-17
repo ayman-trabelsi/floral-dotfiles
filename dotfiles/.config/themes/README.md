@@ -1,12 +1,12 @@
 # Floral themes
 
 One command recolors the whole desktop: wallpaper, terminal, Waybar, swaync,
-dock, drawer, rofi, GTK/Qt, OSD and window borders.
+dock, launcher, rofi, GTK/Qt, OSD, lock screen, login screen and window borders.
 
 ```bash
 theme-switch --list          # installed themes, active one marked
 theme-switch matte-black     # apply a theme
-theme-switch --menu          # pick with rofi (also Super + Shift + T)
+theme-switch --menu          # pick in the gallery (also Super + Shift + T)
 theme-switch --random
 theme-switch --current
 theme-switch --restore       # reapply the saved theme (runs on login)
@@ -70,8 +70,9 @@ saves the name in `themes/.current`, then runs `design/apply.py`.
 `apply.py` regenerates every shared component from `design/design.json`
 (fonts, sizes, rounding) with the active theme's `colors.conf` palette on top,
 so one palette drives the whole desktop. Personal overrides in
-`~/.config/dark-floral/design.json` still win. Login screens are never
-changed automatically.
+`~/.config/dark-floral/design.json` still win. The Floral login screen
+(`floral login-theme install`) follows the theme and wallpaper; other login screens
+are never changed.
 
 ## Terminal picture
 

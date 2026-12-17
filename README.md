@@ -38,17 +38,24 @@ with a single cross-fade: bar, dock, launcher, notifications, lock screen, termi
 
 ## 👀 A closer look
 
-<p align="center"><img src="docs/screenshots/settings.png" alt="Settings app" width="80%"><br><sub><b>Settings</b> (<kbd>Super</kbd> + <kbd>,</kbd>): every page follows the theme</sub></p>
-
-<!-- More of the desktop: remove these comment markers once the pictures exist (see docs/screenshots/README.md).
 <table>
 <tr>
-<td align="center" width="33%"><img src="docs/screenshots/launcher.png" alt="App drawer"><br><sub><b>App drawer</b> (<kbd>Super</kbd> + <kbd>Space</kbd>)</sub></td>
-<td align="center" width="33%"><img src="docs/screenshots/notifications.png" alt="Notifications and quick settings"><br><sub><b>Notifications</b> and quick settings</sub></td>
-<td align="center" width="33%"><img src="docs/screenshots/lockscreen.jpg" alt="Lock screen"><br><sub><b>Lock screen</b> with what's playing</sub></td>
+<td align="center" width="50%"><img src="docs/screenshots/settings-home.png" alt="Settings, Home page"><br><sub><b>Settings</b> (<kbd>Super</kbd> + <kbd>,</kbd>): a Home page and 16 more, all in your theme</sub></td>
+<td align="center" width="50%"><img src="docs/screenshots/settings.png" alt="Settings, Appearance page"><br><sub><b>Appearance</b>: pick a theme or make your own from a wallpaper</sub></td>
 </tr>
 </table>
--->
+
+<p align="center"><img src="docs/screenshots/gallery.png" alt="Theme gallery" width="80%"><br><sub><b>Gallery</b> (<kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd>): themes, wallpapers and top bar layouts</sub></p>
+
+<table>
+<tr>
+<td align="center" width="33%"><img src="docs/screenshots/parts/launcher.png" alt="App launcher"><br><sub><b>App launcher</b> (<kbd>Super</kbd> + <kbd>Space</kbd>)</sub></td>
+<td align="center" width="33%"><img src="docs/screenshots/parts/notifications.png" alt="Notifications and calendar"><br><sub><b>Notifications</b> and the calendar</sub></td>
+<td align="center" width="33%"><img src="docs/screenshots/parts/quick-settings.png" alt="Quick settings"><br><sub><b>Quick settings</b> from the top bar</sub></td>
+</tr>
+</table>
+
+<p align="center"><b><a href="docs/SCREENSHOTS.md">See every part up close →</a></b></p>
 
 ---
 
@@ -205,18 +212,22 @@ Commands that change things show a plan first and only act with `--apply`.
 | `floral recovery` | Lists recovery points and how to restore one; never restores by itself |
 | `floral export` / `floral import FILE` | Carry your personal settings to another machine (`import --apply` writes them) |
 | `floral settings [page]` | Opens the Settings app, optionally on a page such as `Appearance` or `Keys` |
+| `floral welcome` | Shows the welcome screen with the first keys to know again |
 | `floral text-size 120` | Scales text across the whole desktop (75 to 200) |
 | `floral hibernate on` | Laptop: a sleeping laptop on battery hibernates after 3 hours (`off`, `status`) |
 | `floral firewall on` | ufw firewall: `on` refuses incoming and allows outgoing (`off`, `status`) |
 | `floral power auto` | Battery saver: `auto` (on battery only), `on`, `off` or `status` |
 | `floral gaming` | Gaming mode: no blur, shadows, animations or gaps, no idle lock, performance profile (`on`, `off`, `status`) |
 | `floral night-light` | Night light on or off (`on`, `off`, `status`, `warmth 4000`) |
-| `floral widgets` | Desktop widgets: `on`, `off`, `edit`, or `clock off`, `note "text"` |
-| `floral theme` | Your own themes: `new` (the maker), `new NAME --wallpaper IMG`, `export NAME`, `import FILE`, `delete NAME` |
+| `floral widgets` | Desktop widgets: `on`, `off`, `edit`, `weather off`, `city Paris`, `units fahrenheit`, `note "text"` or `quote` |
+| `floral theme` | Your own themes: `new` (the maker), `edit NAME`, `list`, `new NAME --wallpaper IMG`, `export NAME`, `import FILE`, `delete NAME` |
+| `floral bar` | Top bar: `layout islands\|solid\|pill\|minimal\|workstation\|sidebar`, `position top\|bottom\|left\|right`, `gap none\|small\|large`, `screen all\|NAME` |
 | `floral motion` | How workspaces and windows move: `workspaces slide\|vertical\|fade`, `windows pop\|slide\|fade` |
 | `floral notify off` | Stops the popup when a long floral command finishes or fails (`on`, `status`) |
 | `floral module` | Lists opt-in modules; `enable NAME` / `disable NAME` for `printing`, `bluetooth-audio`, `local-ai` |
 | `floral profile` | Shows or sets the machine profile (`laptop`, `desktop`, `auto`) |
+| `floral region` | Shows the keyboard, language, time zone and clock found in your Arch install (`--clock 12\|24\|auto`) |
+| `floral login-theme` | Floral's SDDM login screen: `install`, `remove` or `status` |
 | `floral defaults` | Creates any missing personal config files, leaving existing ones alone |
 | `floral notify-test` | Sends test notifications and says which program shows them |
 | `floral menu` | Opens the Floral menu (also <kbd>Super</kbd> + <kbd>Alt</kbd> + <kbd>Space</kbd>) |
@@ -259,6 +270,10 @@ Both lists live in [`desktop/runtime-files.json`](dotfiles/.config/desktop/runti
 rules and options in `hypr/custom/<module>.lua` (loaded right after Floral's module of the same
 name), and personal wallpapers in `themes/<name>/wallpaper.png`. A privacy hook and CI block
 secrets, emails, `/home` paths and images outside `wallpapers/` and `docs/screenshots/`.
+
+Apart from updates (`git` from GitHub and `pacman`), Floral contacts one online service, and
+you can turn it off: the weather widget asks [Open-Meteo](https://open-meteo.com) (no account,
+no key) for your city's weather every half hour. `floral widgets weather off` stops it.
 
 ---
 

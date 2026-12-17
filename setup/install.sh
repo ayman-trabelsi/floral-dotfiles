@@ -89,7 +89,7 @@ systemctl --user show-environment >/dev/null || {
   echo 'Run this from a normal login on the installed system, not from a chroot or the live installer.' >&2
   exit 1; }
 if $use_aur && ! command -v yay >/dev/null; then
-  echo '--aur requires yay. Review the AUR setup instructions in README.md first.' >&2
+  echo '--aur requires yay. Review the AUR setup in docs/GUIDE.md first.' >&2
   exit 1
 fi
 # Login: a fresh Arch install has no login screen, so it would boot to a text console.

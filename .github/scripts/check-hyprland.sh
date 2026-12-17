@@ -14,7 +14,7 @@ trap 'rm -rf "$HOME"' EXIT
 # The clone in ~/.local/share and its folders linked into ~/.config, as setup/bootstrap.sh leaves them.
 clone=$HOME/.local/share/floral-dotfiles
 mkdir -p "${clone%/*}" "$HOME/.config"
-cp -r -- "$src" "$clone"
+cp -R -- "$src" "$clone"
 python3 "$clone/dotfiles/.config/desktop/links.py" "$clone/dotfiles/.config" "$HOME/.config"
 cd "$HOME/.config"
 
@@ -66,7 +66,7 @@ verify 'the config with battery saver and gaming mode on'
 rm -f "$XDG_RUNTIME_DIR/floral-gaming" "$HOME/.local/state/floral/power-mode"
 # A broken custom file must be caught (strict here; skipped with a log line at login).
 echo 'this is not lua' > hypr/custom/input.lua
-if Hyprland --verify-config -c "$HOME/.config/hypr/hyprland.lua" 2>&1 | grep -qx 'config ok'; then
+if grep -qx 'config ok' <<<"$(Hyprland --verify-config -c "$HOME/.config/hypr/hyprland.lua" 2>&1)"; then
     echo 'hyprland: a broken hypr/custom/ file was not reported' >&2; exit 1
 fi
 echo 'broken custom file reported: ok'
