@@ -9,6 +9,11 @@ to see what changed after a given version. `floral update --apply` prints the ne
 entries itself.
 
 ## Unreleased
+- Docs checked for going public: new Settings and gallery pictures in the README, every
+  `floral` command listed (welcome, bar, region, login-theme, widget weather settings),
+  a note on the one online service (the weather widget), and the guide's update, uninstall,
+  services and troubleshooting parts now match the clone in `~/.local/share/floral-dotfiles`.
+  `docs/screenshots/take.sh` can save outside the clone with `FLORAL_SHOT_DIR`.
 - Uninstall puts back what was there before the first install, even after a reinstall:
   the installer now keeps each home file's original (or notes that there was none) once,
   in `~/.local/state/dark-floral/originals/`. Older installs are recovered from their

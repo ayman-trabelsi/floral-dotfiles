@@ -145,9 +145,10 @@ To undo an install later, `floral uninstall` shows what it would restore, and
 `floral uninstall --apply` does it.
 
 Run it from the installed OS as your normal user, not through `sudo bash`, in
-the live installer or in a chroot. The script checks for pacman, the checkout at
-`~/.config`, the default XDG config directory, and an available systemd user
-manager before installing. It performs a full pacman upgrade and installs all
+the live installer or in a chroot. Before it changes anything, the script checks
+for pacman, the Floral clone in `~/.local/share/floral-dotfiles`, the default XDG
+config directory and a running systemd user manager (`install.sh --preflight` runs
+only these checks). It performs a full pacman upgrade and installs all
 required desktop packages, including PyGObject/Pycairo, GTK 3/layer-shell,
 NetworkManager, BlueZ, PipeWire, fonts, Qt integration and Firefox.
 
@@ -377,7 +378,7 @@ binds can go in `hypr/custom/keybinds.lua` (see [Your own Hyprland changes](#you
 | Super+Space | App launcher: search, categories, favorites; type a sum for its answer, or part of a file name to find recent files and files in Documents, Downloads, Pictures and the like |
 | Super+Shift+Space | Search apps, calculator, emoji, files and commands |
 | Super+A | Open an AI assistant: Claude Code, Codex or Gemini CLI, on your account or on the local model |
-| Super+Alt+C / Super+Alt+X / Super+Alt+I | Claude Code / Codex / Gemini CLI on your account; add Shift for Claude Code or Codex on the local model |
+| Super+Alt+C / Super+Alt+X / Super+Alt+I | Claude Code / Codex / Gemini CLI on your account |
 | Super+Alt+Shift+C / Super+Alt+Shift+X | Claude Code / Codex on the local model |
 | Super+Equal / Super+Period | Calculator (live answer, units, currencies, history) / emoji picker (groups, search, recently used) |
 | Super+Comma | Native desktop settings |
@@ -425,6 +426,8 @@ selection is local; it does not integrate online calendars or event accounts.
 | `waybar.service` | Status bar; graphical session |
 | `floral-launcher.service` | Resident app launcher (Super+Space); graphical session |
 | `nwg-dock.service` | Auto-hiding dock; enabled by the installer |
+| `floral-widgets.service` | Desktop widgets on the wallpaper (`floral widgets`) |
+| `udiskie.service` | Mounts USB drives and SD cards, with a tray icon for safe removal |
 | `swaync.service` | Notifications; starts the shared calendar companion |
 | `floral-calendar.service` | Calendar and quick settings; pulled in by SwayNC |
 | `hyprpaper.service` / `hypridle.service` | Package wallpaper and idle daemons |
@@ -435,11 +438,11 @@ selection is local; it does not integrate online calendars or event accounts.
 | `power-saver.service` | Battery saver: lighter effects while on battery (`floral power`) |
 | `battery-watch.timer` | Battery check every two minutes |
 | `localsearch-*.service` | Tracked masks to disable background file indexing |
+| `ssh-notifications.service` | Optional: a popup for SSH logins to this machine; off until you turn it on in Settings › Security |
+| `nwg-drawer.service` | The old app drawer; off by default, kept for people who pick it in `hypr/custom/apps.lua` |
 
-`autostart/` contains XDG tray and Xpad entries. The arch-update tray requires its
-separately installed application. `workmanager-*` units are machine-specific;
-do not enable them on another machine. Only enable an optional SSH notification
-unit if its files and prerequisites are present; see the Settings guide.
+`autostart/` contains XDG tray and Xpad entries. The arch-update tray entry only does
+something when the separately installed `arch-update` app is present.
 
 ## Privacy check
 
@@ -621,8 +624,6 @@ can be overwritten; GTK/Qt apps may need reopening after changes. Lock and login
 configuration are outside the shared design generator. For detailed behavior,
 see the [design guide](../dotfiles/.config/design/README.md), [Settings guide](../dotfiles/.config/hypr/settings/README.md),
 [notification guide](../dotfiles/.config/swaync/README.md) and [theme reference](../dotfiles/.config/themes/README.md).
-The theme reference includes historical behavior; current scripts and the design
-guide take precedence where they differ (especially lock-screen handling).
 
 ```bash
 theme-switch --list
@@ -777,10 +778,11 @@ direct Git/package updates bypass that paired backup workflow.
 
 Review local hardware/path adaptations before updating; themes and settings can
 modify tracked files too. Back up the current configuration and private files
-before pulling. The commands below inspect upstream without overwriting files:
+before pulling. Floral's Git clone is `~/.local/share/floral-dotfiles` (`~/.config`
+only holds links into it). The commands below inspect upstream without overwriting files:
 
 ```bash
-cd "$HOME/.config"
+cd ~/.local/share/floral-dotfiles
 git status --short
 git diff --stat
 git fetch origin main
@@ -813,7 +815,7 @@ sharing on your hardware.
 
 | Symptom | Check / fix |
 | --- | --- |
-| Login returns to greeter / config error | Confirm Hyprland 0.57+, adapted paths and `design/hyprland.lua`. From a TTY, inspect `journalctl --user -b -p warning --no-pager`; use recovery below if needed. |
+| Login returns to greeter / config error | Confirm Hyprland 0.57+ and run `hyprctl configerrors`; an error in a module or in a `hypr/custom/` file is logged as `Floral <file>: …` and that file is skipped. From a TTY, inspect `journalctl --user -b -p warning --no-pager`; use recovery below if needed. |
 | GUI unit skipped | Inside the managed session, inspect `systemctl --user show-environment` for `WAYLAND_DISPLAY`, `HYPRLAND_INSTANCE_SIGNATURE` and `XDG_CURRENT_DESKTOP=Hyprland`; log out/in after changing UWSM env. |
 | Settings/calendar/OSD will not open | Check system `python-gobject`, `python-cairo`, `gtk3`, `gtk-layer-shell`; run the Python entry point in Kitty and read its traceback. Avoid a venv for desktop daemons. |
 | Clock actions or calendar fail | Recheck rebased paths in `waybar/config`, `floral-calendar.service` and SwayNC's `views.conf`; daemon-reload after unit edits. |
@@ -852,8 +854,9 @@ and may discard unsaved application work.
 
 `floral uninstall` shows what removal would do without changing anything. From a
 TTY with Hyprland logged out, `floral uninstall --apply` (it asks you to type
-"remove floral") disables Floral's user units, moves every Floral file and `.git`
-out of `~/.config` to `~/floral-removed-<time>/` (nothing is deleted), restores the
+"remove floral") disables Floral's user units, removes Floral's links from `~/.config`,
+moves the clone `~/.local/share/floral-dotfiles` (with your personal files in it) to
+`~/floral-removed-<time>/` (nothing is deleted), restores the
 folders bootstrap replaced and your original `.bashrc`/`.bash_profile`, and removes
 Floral's command links. The originals come from the first install, even after you
 reinstalled (`~/.local/state/dark-floral/originals/` keeps them). A file you changed
