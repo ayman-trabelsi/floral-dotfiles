@@ -9,6 +9,8 @@ to see what changed after a given version. `floral update --apply` prints the ne
 entries itself.
 
 ## Unreleased
+- Real pictures of every part of the desktop in `docs/SCREENSHOTS.md` and the README;
+  `take-parts.sh` now hides the tray, lists only the shipped wallpapers and closes each part cleanly.
 - Docs checked for going public: new Settings and gallery pictures in the README, every
   `floral` command listed (welcome, bar, region, login-theme, widget weather settings),
   a note on the one online service (the weather widget), and the guide's update, uninstall,

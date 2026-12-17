@@ -2,6 +2,22 @@
 
 Every picture here is the real app with the Dark Floral theme. Back to the [README](../README.md).
 
+## Desktop
+
+<sub>Each part opened by itself on the Dark Floral wallpaper.</sub>
+
+<table>
+<tr><td align="center" width="50%"><img src="screenshots/parts/launcher.png" alt="App launcher"><br><sub><b>App launcher</b> (<kbd>Super</kbd> + <kbd>Space</kbd>): categories, favorites and frequently used apps</sub></td><td align="center" width="50%"><img src="screenshots/parts/calculator.png" alt="Calculator"><br><sub><b>Calculator</b> (<kbd>Super</kbd> + <kbd>=</kbd>): live answer, units, currencies and history</sub></td></tr>
+<tr><td align="center" width="50%"><img src="screenshots/parts/emoji.png" alt="Emoji picker"><br><sub><b>Emoji picker</b> (<kbd>Super</kbd> + <kbd>.</kbd>): groups and search</sub></td><td align="center" width="50%"><img src="screenshots/parts/notifications.png" alt="Notifications"><br><sub><b>Notifications</b> (click the clock): history and the calendar</sub></td></tr>
+<tr><td align="center" width="50%"><img src="screenshots/parts/quick-settings.png" alt="Quick settings"><br><sub><b>Quick settings</b> (click the toggles in the top bar): Wi-Fi, Bluetooth, volume and brightness</sub></td><td align="center" width="50%"><img src="screenshots/parts/power-menu.png" alt="Session menu"><br><sub><b>Session menu</b> (<kbd>Super</kbd> + <kbd>Esc</kbd>): lock, sleep, log out, restart, shut down</sub></td></tr>
+<tr><td align="center" width="50%"><img src="screenshots/parts/floral-menu.png" alt="Floral menu"><br><sub><b>Floral menu</b> (<kbd>Super</kbd> + <kbd>Alt</kbd> + <kbd>Space</kbd>): modes, tools and every Settings page</sub></td><td align="center" width="50%"><img src="screenshots/parts/welcome.png" alt="Welcome"><br><sub><b>Welcome</b> (<code>floral welcome</code>): six keys to get you started</sub></td></tr>
+<tr><td align="center" width="50%"><img src="screenshots/parts/gallery-themes.png" alt="Gallery, Themes"><br><sub><b>Gallery, Themes</b> (<kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd>): every theme with a preview</sub></td><td align="center" width="50%"><img src="screenshots/parts/gallery-wallpapers.png" alt="Gallery, Wallpapers"><br><sub><b>Gallery, Wallpapers</b> (<kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>W</kbd>): the shipped wallpapers and yours</sub></td></tr>
+<tr><td align="center" width="50%"><img src="screenshots/parts/gallery-bars.png" alt="Gallery, Top bar layouts"><br><sub><b>Gallery, Top bar layouts</b> (<kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd>): six bar layouts</sub></td><td align="center" width="50%"><img src="screenshots/parts/volume-popup.png" alt="Volume popup"><br><sub><b>Volume popup</b> (volume keys): a capsule at the bottom centre</sub></td></tr>
+<tr><td align="center" width="50%"><img src="screenshots/parts/dock.png" alt="Dock"><br><sub><b>Dock</b> (mouse to the bottom edge): auto-hides when you leave</sub></td></tr>
+</table>
+
+<p align="center"><img src="screenshots/parts/shortcuts.png" alt="Every shortcut"><br><sub><b>Every shortcut</b> (<kbd>Super</kbd> + <kbd>/</kbd>): all keys at a glance, with a search</sub></p>
+
 ## Theme gallery
 
 <sub><kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd> for themes, <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>W</kbd> for wallpapers, <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd> for top bar layouts.</sub>

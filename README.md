@@ -47,17 +47,15 @@ with a single cross-fade: bar, dock, launcher, notifications, lock screen, termi
 
 <p align="center"><img src="docs/screenshots/gallery.png" alt="Theme gallery" width="80%"><br><sub><b>Gallery</b> (<kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd>): themes, wallpapers and top bar layouts</sub></p>
 
-<p align="center"><b><a href="docs/SCREENSHOTS.md">See every part up close →</a></b></p>
-
-<!-- More of the desktop: remove these comment markers once the pictures exist (see docs/screenshots/README.md).
 <table>
 <tr>
-<td align="center" width="33%"><img src="docs/screenshots/launcher.png" alt="App launcher"><br><sub><b>App launcher</b> (<kbd>Super</kbd> + <kbd>Space</kbd>)</sub></td>
-<td align="center" width="33%"><img src="docs/screenshots/notifications.png" alt="Notifications and quick settings"><br><sub><b>Notifications</b> and quick settings</sub></td>
-<td align="center" width="33%"><img src="docs/screenshots/lockscreen.jpg" alt="Lock screen"><br><sub><b>Lock screen</b> with what's playing</sub></td>
+<td align="center" width="33%"><img src="docs/screenshots/parts/launcher.png" alt="App launcher"><br><sub><b>App launcher</b> (<kbd>Super</kbd> + <kbd>Space</kbd>)</sub></td>
+<td align="center" width="33%"><img src="docs/screenshots/parts/notifications.png" alt="Notifications and calendar"><br><sub><b>Notifications</b> and the calendar</sub></td>
+<td align="center" width="33%"><img src="docs/screenshots/parts/quick-settings.png" alt="Quick settings"><br><sub><b>Quick settings</b> from the top bar</sub></td>
 </tr>
 </table>
--->
+
+<p align="center"><b><a href="docs/SCREENSHOTS.md">See every part up close →</a></b></p>
 
 ---
 

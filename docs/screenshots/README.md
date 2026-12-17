@@ -14,8 +14,7 @@ Pictures the main README shows. Only images in this folder (and in
 | `settings-home.png` | Settings (<kbd>Super</kbd> + <kbd>,</kbd>) on the Home page | Shift + Print around the window |
 | `settings.png` | Settings on the Appearance page | Shift + Print around the window |
 | `gallery.png` | The theme gallery (<kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd>) | Shift + Print around the gallery |
-| `launcher.png` | The app launcher (<kbd>Super</kbd> + <kbd>Space</kbd>) | Shift + Print around the launcher |
-| `notifications.png` | The notification center with quick settings, opened from the bar | Shift + Print, pick the area |
+| `parts/*.png` | Each part by itself (launcher, calculator, emoji, notifications, quick settings, session menu, Floral menu, welcome, gallery tabs, volume popup, dock, shortcuts), cropped with about 24 px around it | `take-parts.sh`, then crop |
 | `lockscreen.jpg` | The lock screen, with music playing so the cover shows | A phone photo, or `grim` from another session |
 
 `bash docs/screenshots/take.sh` switches through the four themes and saves the first four
@@ -29,8 +28,11 @@ desktop: run the Settings app (`hypr/settings/panel.py --page Home`) or the gall
 (`hypr/gallery/gallery.py themes`) under Xvfb with a throwaway `HOME` installed by
 `.github/scripts/check-install.sh`'s steps, and a generic user and host name.
 
-When `launcher.png`, `notifications.png` and `lockscreen.jpg` exist, remove the comment
-markers around the "More of the desktop" table in the main README so they show up.
+`bash docs/screenshots/take-parts.sh` takes the four themes and every part in one go (full
+screens, cropped afterwards). It pauses notifications, hides the tray, shows Paris in the
+weather widget and lists only the shipped wallpapers, then puts everything back. Clear your
+notification history first if the notification center should be empty. `lockscreen.jpg` is
+still to do.
 
 ## Before you commit
 
