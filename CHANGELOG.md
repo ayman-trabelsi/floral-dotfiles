@@ -16,6 +16,8 @@ entries itself.
   a note on the one online service (the weather widget), and the guide's update, uninstall,
   services and troubleshooting parts now match the clone in `~/.local/share/floral-dotfiles`.
   `docs/screenshots/take.sh` can save outside the clone with `FLORAL_SHOT_DIR`.
+- The Super+/ shortcuts list names its Screenshots group plainly (it showed a file path)
+  and writes keypad keys as "Keypad -" instead of "Kp_subtract".
 - New `docs/SCREENSHOTS.md` shows the gallery and Settings pages up close;
   `docs/screenshots/take-parts.sh` takes every part from a running desktop.
 - Settings: the Weather, Quote or note, City, Units, Show, Bluetooth adapter and lock

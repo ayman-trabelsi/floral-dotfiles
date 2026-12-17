@@ -67,8 +67,15 @@ def pretty(combo):
              'ESCAPE': 'Esc', 'SPACE': 'Space', 'TAB': 'Tab', 'PRINT': 'Print', 'COMMA': ',',
              'SLASH': '/', 'PERIOD': '.', 'MINUS': '-', 'EQUAL': '=', 'LEFT': '←', 'RIGHT': '→',
              'UP': '↑', 'DOWN': '↓', 'BACKSPACE': 'Backspace', 'DELETE': 'Delete'}
-    return ' + '.join(names.get(p, p.capitalize() if len(p) > 1 and not p[0].isdigit() and not p.startswith('F') else p)
-                      for p in (s.strip().upper() for s in combo.split('+')))
+    keypad = {'ADD': '+', 'SUBTRACT': '-', 'MULTIPLY': '*', 'DIVIDE': '/', 'DECIMAL': '.', 'ENTER': 'Enter'}
+
+    def name(p):
+        if p in names:
+            return names[p]
+        if p.startswith('KP_') and len(p) > 3:
+            return 'Keypad ' + keypad.get(p[3:], p[3:].capitalize())
+        return p.capitalize() if len(p) > 1 and not p[0].isdigit() and not p.startswith('F') else p
+    return ' + '.join(name(p) for p in (s.strip().upper() for s in combo.split('+')))
 
 
 # ── Shipped keys ─────────────────────────────────────────────────────────────
