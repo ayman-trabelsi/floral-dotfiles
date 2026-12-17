@@ -90,6 +90,8 @@ def parse_ssh_connections(sockets, logins, ports):
 
 
 def ssh_connections():
+    if not shutil.which('sshd'):
+        return {'devices': [], 'error': 'No SSH server is installed, so nobody can log in from another computer.'}
     code, config, error = command('sshd', '-G')
     ports = {int(match) for match in re.findall(r'^port\s+(\d+)\s*$', config, re.I | re.M)}
     if code or not ports:
