@@ -14,7 +14,7 @@ Pictures the main README shows. Only images in this folder (and in
 | `settings-home.png` | Settings (<kbd>Super</kbd> + <kbd>,</kbd>) on the Home page | Shift + Print around the window |
 | `settings.png` | Settings on the Appearance page | Shift + Print around the window |
 | `gallery.png` | The theme gallery (<kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd>) | Shift + Print around the gallery |
-| `parts/*.png` | Each part by itself (launcher, calculator, emoji, notifications, quick settings, session menu, Floral menu, welcome, gallery tabs, volume popup, dock, shortcuts), cropped with about 24 px around it | `take-parts.sh`, then crop |
+| `parts/*.png` | Each part by itself (launcher, calculator, emoji, notifications, quick settings, session menu, Floral menu, welcome, gallery tabs, volume popup, shortcuts), cropped with about 24 px around it | `take-parts.sh`, then crop |
 | `lockscreen.jpg` | The lock screen, with music playing so the cover shows | A phone photo, or `grim` from another session |
 
 `bash docs/screenshots/take.sh` switches through the four themes and saves the first four
