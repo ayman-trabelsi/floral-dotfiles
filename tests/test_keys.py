@@ -22,6 +22,8 @@ class KeysTests(unittest.TestCase):
         self.assertEqual(keys.normalize('shift+super + t'), 'SUPER + SHIFT + T')
         self.assertEqual(keys.normalize('Ctrl + Print'), 'CTRL + PRINT')
         self.assertEqual(keys.pretty('SUPER + SHIFT + RETURN'), 'Super + Shift + Return')
+        self.assertEqual(keys.pretty('SUPER + KP_SUBTRACT'), 'Super + Keypad -')
+        self.assertEqual(keys.pretty('KP_5'), 'Keypad 5')
         for bad in ('', 'SUPER +', 'SUPER + SHIFT', 'HYPER + T', 'SUPER + SUPER + T', 'SUPER + a b'):
             with self.subTest(bad), self.assertRaises(keys.ShortcutError):
                 keys.normalize(bad)

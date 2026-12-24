@@ -57,7 +57,8 @@ key("lock", "Lock the screen", "SUPER + L", hl.dsp.exec_cmd("pidof hyprlock || h
 key("session-menu", "Session menu", "SUPER + ESCAPE", hl.dsp.exec_cmd(home .. "/.config/hypr/scripts/wlogout.sh"))
 key("exit", "Leave Hyprland", "SUPER + SHIFT + M", hl.dsp.exit())
 
--- Screenshots: hypr/scripts/screenshot.sh saves to HYPRSHOT_DIR (set in ~/.config/uwsm/env-hyprland)
+-- Screenshots
+-- hypr/scripts/screenshot.sh saves to HYPRSHOT_DIR (set in ~/.config/uwsm/env-hyprland).
 local shot = home .. "/.config/hypr/scripts/screenshot.sh"
 key("shot-screen", "Screenshot of the screen", "PRINT", hl.dsp.exec_cmd(shot .. " screen"))
 key("shot-area", "Screenshot of an area", "SHIFT + PRINT", hl.dsp.exec_cmd(shot .. " area"))
@@ -110,7 +111,7 @@ hl.bind(mainMod .. " + CTRL + j", hl.dsp.window.resize({ x = 0, y = 30 }),  { re
 hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
--- Workspaces (AZERTY keycodes 10-19)
+-- Workspaces (keycodes 10-19: the number row on any layout, AZERTY included)
 for i = 1, 10 do
     local code = 9 + i
     hl.bind(mainMod .. " + code:" .. code, hl.dsp.focus({ workspace = i }))
