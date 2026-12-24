@@ -23,11 +23,12 @@ user=${USER:-}  # unset in some containers; nounset must not abort the check
 name=$(getent passwd "${USER:-}" 2>/dev/null | cut -d: -f5 | cut -d, -f1)
 [[ -z ${CI:-} && ${#name} -ge 4 ]] && words+=("$name")
 [[ -f .private-words ]] && while IFS= read -r w; do [[ ${#w} -ge 3 ]] && words+=("$w"); done < .private-words
-# The repository's own address (owner/name from origin) is public, so it may appear.
-repo=$(git remote get-url origin 2>/dev/null | sed -E 's#\.git$##; s#^.*[:/]([^/:]+/[^/:]+)$#\1#')
+# The owner's repository addresses (owner/any-name, owner from origin) are public, so they
+# may appear, e.g. the old repository name kept for moving old clones.
+repo=$(git remote get-url origin 2>/dev/null | sed -E 's#\.git$##; s#^.*[:/]([^/:]+)/[^/:]+$#\1/[A-Za-z0-9._-]+#')
 for w in "${words[@]}"; do
   out=$(git grep --cached -nI -i -w -F -e "$w" -- . ':!.githooks/' 2>/dev/null |
-        { if [[ -n $repo ]]; then sed "s#$repo##Ig"; else cat; fi; } | grep -iwF -e "$w")
+        { if [[ -n $repo ]]; then sed -E "s#$repo##Ig"; else cat; fi; } | grep -iwF -e "$w")
   [[ -n $out ]] && hit "private word '$w'"$'\n'"$out"
 done
 

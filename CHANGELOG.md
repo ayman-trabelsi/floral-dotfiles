@@ -8,6 +8,50 @@ Run `floral --version` to see what you have and `floral changelog --since 1.0.0`
 to see what changed after a given version. `floral update --apply` prints the new
 entries itself.
 
+## Unreleased
+- Real pictures of every part of the desktop in `docs/SCREENSHOTS.md` and the README;
+  `take-parts.sh` now hides the tray, lists only the shipped wallpapers and closes each part cleanly.
+- Docs checked for going public: new Settings and gallery pictures in the README, every
+  `floral` command listed (welcome, bar, region, login-theme, widget weather settings),
+  a note on the one online service (the weather widget), and the guide's update, uninstall,
+  services and troubleshooting parts now match the clone in `~/.local/share/floral-dotfiles`.
+  `docs/screenshots/take.sh` can save outside the clone with `FLORAL_SHOT_DIR`.
+- The Super+/ shortcuts list names its Screenshots group plainly (it showed a file path)
+  and writes keypad keys as "Keypad -" instead of "Kp_subtract".
+- New `docs/SCREENSHOTS.md` shows the gallery and Settings pages up close;
+  `docs/screenshots/take-parts.sh` takes every part from a running desktop.
+- Settings: the Weather, Quote or note, City, Units, Show, Bluetooth adapter and lock
+  screen picture rows have their icons again (a test now checks every row), Desktop
+  widgets opens with an "On the desktop" card, and Security says plainly when no SSH
+  server is installed instead of showing a file error.
+- Uninstall puts back what was there before the first install, even after a reinstall:
+  the installer now keeps each home file's original (or notes that there was none) once,
+  in `~/.local/state/dark-floral/originals/`. Older installs are recovered from their
+  first backup, and a saved link that would point into the removed Floral is reported
+  instead of restored.
+- Uninstall no longer overwrites settings you changed after installing. It plans every
+  restore first; where a newer file is in the way it stays, and the preview names the
+  saved original next to it.
+- `floral update`'s recovery point now keeps your own themes whole: each theme's
+  `theme.json`, palette, terminal colors and wallpaper go into `config.tar`, so a theme
+  extracted from it loads with its own settings again. Older recovery points still work.
+- The installer no longer changes the firewall unless you add `--firewall`, which runs
+  `floral firewall on`. Turning it on now keeps SSH reachable on the port sshd really
+  uses (also with socket activation, or `--ssh-port PORT`), not only port 22, and changes
+  nothing when that port can't be confirmed.
+- `--dry-run` shows the whole plan for a fresh PC too: bootstrap runs the downloaded
+  installer's own planner, so both list the commit, folders moved aside, packages to
+  install and upgrade, replaced files and where they are saved, services, firewall
+  choice and login screen.
+- Bootstrap checks everything before it moves a folder: the installer options, required
+  commands and the user service manager (`install.sh --preflight`). Each move is written
+  to a journal first; rerunning finishes a run that stopped, `--rollback` undoes it, and
+  `floral uninstall` finds every backup folder.
+- The one-command installer installs exactly the commit it showed, even if the branch
+  moves meanwhile. `--commit HASH` pins one commit (each release gets such a pinned
+  command), and running `install.sh` from your own clone installs the commit you have
+  checked out instead of downloading the newest one.
+
 ## 1.1.2 - 2026-12-14
 - README: shorter footer.
 

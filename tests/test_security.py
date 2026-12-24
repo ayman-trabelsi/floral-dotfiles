@@ -24,10 +24,19 @@ class SecurityTests(unittest.TestCase):
         self.assertEqual(parse_ssh_connections('bad line\n', '', {22}), [])
 
     def test_connection_read_failure_is_reported(self):
-        with patch('security.command', return_value=(1, '', 'Access denied')):
+        with patch('security.shutil.which', return_value='/usr/bin/sshd'), \
+                patch('security.command', return_value=(1, '', 'Access denied')):
             result = ssh_connections()
-        self.assertTrue(result['error'])
+        self.assertEqual(result['error'], 'Access denied')
         self.assertEqual(result['devices'], [])
+
+    def test_no_ssh_server_is_said_plainly(self):
+        with patch('security.shutil.which', return_value=None), patch('security.command') as run:
+            result = ssh_connections()
+        run.assert_not_called()
+        self.assertEqual(result['devices'], [])
+        self.assertNotIn('Errno', result['error'])
+        self.assertIn('No SSH server', result['error'])
 
     def test_only_trusted_sources_count(self):
         self.assertIsNone(classify({'SYSLOG_IDENTIFIER': 'sshd', 'MESSAGE': 'Failed password for root'}))

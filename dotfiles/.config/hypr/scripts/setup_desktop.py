@@ -18,16 +18,14 @@ from floral_paths import config_home
 import autostart
 import machine
 import modules
+import originals
 import region
+import thunar_actions
 
 
 def system_layout():
     """Keyboard configured for this machine (localectl, xorg.conf.d or vconsole), or None."""
     return region.keyboard()
-
-
-# D-Bus activation files that route a service through its systemd user unit.
-DBUS = '.local/share/dbus-1/services/'
 
 
 def prepare(root, home, state, keyboard=None, luminous=False, profile=None, sys_root=Path('/sys')):
@@ -39,9 +37,8 @@ def prepare(root, home, state, keyboard=None, luminous=False, profile=None, sys_
     names = list(filter(None, names))
     manifest = json.loads((root/'desktop/runtime-files.json').read_text())
     names = list(dict.fromkeys(names + [p for group in manifest.values() for p in group]))
-    external = ['.bashrc', '.bash_profile', '.local/bin/theme-switch', '.local/bin/floral']
-    external += ['.local/share/applications/' + p.name for p in (root/'desktop-overrides').glob('*.desktop')]
-    external += [DBUS + p.name for p in (root/'desktop/dbus').glob('*.service')]
+    home_links = originals.managed_home(root)
+    external = list(home_links)
     absent = []
 
     def snapshot(source, target):
@@ -61,6 +58,9 @@ def prepare(root, home, state, keyboard=None, luminous=False, profile=None, sys_
     (backup/'absent.json').write_text(json.dumps(absent, indent=2) + '\n')
     (state/'last-install-backup').write_text(str(backup) + '\n')
     print(f'Original managed files backed up to {backup}', flush=True)
+    # What uninstall puts back: each home path as it was before Floral first replaced it.
+    # Paths already in the record keep their first entry, so a reinstall changes nothing there.
+    originals.record(state, home, external, originals.floral_places(root))
     created = seed_defaults(root)
     # A freshly seeded config follows the PC's own layout instead of the shipped default.
     found = dict(layout=keyboard, variant='', options='') if keyboard else None
@@ -169,16 +169,7 @@ def prepare(root, home, state, keyboard=None, luminous=False, profile=None, sys_
 
     for name in external:
         target = home/name
-        if name in ('.bashrc', '.bash_profile'):
-            source = root/'bash'/name[1:]
-        elif name == '.local/bin/theme-switch':
-            source = root/'themes/theme-switch'
-        elif name == '.local/bin/floral':
-            source = root/'desktop/floral'
-        elif name.startswith(DBUS):
-            source = root/'desktop/dbus'/Path(name).name
-        else:
-            source = root/'desktop-overrides'/Path(name).name
+        source = root/home_links[name]
         target.parent.mkdir(parents=True, exist_ok=True)
         if target.is_symlink() and target.resolve() == source.resolve():
             continue
@@ -191,6 +182,7 @@ def prepare(root, home, state, keyboard=None, luminous=False, profile=None, sys_
     # Opt-in extras (floral module): only installed ones are switched on by default.
     modules.apply(root, home, {'XDG_STATE_HOME': str(state.parent), 'HOME': str(home)})
     autostart.hide_duplicates(root)
+    thunar_actions.add(root)  # Compress in the Files right-click menu
     (state/'prepared').touch()
 
 

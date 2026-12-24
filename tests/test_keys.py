@@ -22,6 +22,8 @@ class KeysTests(unittest.TestCase):
         self.assertEqual(keys.normalize('shift+super + t'), 'SUPER + SHIFT + T')
         self.assertEqual(keys.normalize('Ctrl + Print'), 'CTRL + PRINT')
         self.assertEqual(keys.pretty('SUPER + SHIFT + RETURN'), 'Super + Shift + Return')
+        self.assertEqual(keys.pretty('SUPER + KP_SUBTRACT'), 'Super + Keypad -')
+        self.assertEqual(keys.pretty('KP_5'), 'Keypad 5')
         for bad in ('', 'SUPER +', 'SUPER + SHIFT', 'HYPER + T', 'SUPER + SUPER + T', 'SUPER + a b'):
             with self.subTest(bad), self.assertRaises(keys.ShortcutError):
                 keys.normalize(bad)
@@ -95,9 +97,11 @@ if __name__ == '__main__':
 
 
 class CheatGroupsTests(unittest.TestCase):
+    setUp = KeysTests.setUp  # shipped keys only, not the ones changed on this machine
+
     def test_groups_follow_keybinds_lua_and_end_with_the_fixed_families(self):
         import keys as shortcuts
-        groups = shortcuts.cheat_groups()
+        groups = shortcuts.cheat_groups(self.root)
         names = [name for name, _ in groups]
         self.assertEqual(names[0], 'Applications')
         self.assertEqual(groups[-1][0], 'Windows and workspaces')

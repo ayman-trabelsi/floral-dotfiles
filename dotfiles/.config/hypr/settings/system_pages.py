@@ -594,6 +594,7 @@ class SystemPages:
         def change(name=None, **values):
             widget_state.change(CONFIG, name, **values)
             widget_state.tell('--reload')
+        self.section('On the desktop')
         self.toggle('Desktop widgets', 'Show widgets on the desktop.', config['enabled'],
                     lambda on: change(enabled=on))
         self.toggle('Desktop menu', 'Right-click the empty desktop for Edit widgets, wallpaper and theme.',

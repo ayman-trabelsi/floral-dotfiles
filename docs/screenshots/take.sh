@@ -3,14 +3,17 @@
 #
 #   bash docs/screenshots/take.sh                 # all four themes
 #   bash docs/screenshots/take.sh hearth sportcar # only these
+#   FLORAL_SHOT_DIR=~/Pictures/floral bash docs/screenshots/take.sh  # save somewhere else
 #
 # Each theme is applied without the cross-fade, the desktop settles for a few seconds,
-# then the whole screen is saved as docs/screenshots/<theme>.jpg (what the README shows).
+# then the whole screen is saved as docs/screenshots/<theme>.jpg (what the README shows),
+# or in $FLORAL_SHOT_DIR when set.
 # Notifications are paused while it runs and your theme comes back at the end.
 # Look at every picture before committing: it shows whatever is on screen.
 set -euo pipefail
 
-here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+here=${FLORAL_SHOT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
+mkdir -p "$here"
 switch=$(command -v theme-switch || echo "$HOME/.config/themes/theme-switch")
 themes=("$@")
 (( ${#themes[@]} )) || themes=(dark-floral sportcar matte-black hearth)
